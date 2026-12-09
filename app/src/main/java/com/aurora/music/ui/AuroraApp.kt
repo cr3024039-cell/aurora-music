@@ -1,5 +1,10 @@
 package com.aurora.music.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,29 +18,94 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.aurora.music.ui.navigation.Screen
 
 @Composable
-fun AuroraApp() {
+fun AuroraApp(vm: PlayerViewModel = viewModel()) {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = Screen.Home.route) {
-        composable(Screen.Home.route) {
-            HomeScreen(onOpen = { navController.navigate(it.route) })
+    val context = LocalContext.current
+
+    val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, audioPermission) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        hasPermission = result[audioPermission] == true
+    }
+
+    val requestPermission: () -> Unit = {
+        val permissions = mutableListOf(audioPermission)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        Screen.entries.filter { it != Screen.Home }.forEach { screen ->
-            composable(screen.route) {
-                PlaceholderScreen(
-                    title = screen.title,
+        permissionLauncher.launch(permissions.toTypedArray())
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasPermission) requestPermission()
+    }
+    LaunchedEffect(hasPermission) {
+        if (hasPermission) vm.loadSongs()
+    }
+
+    val realScreens = setOf(Screen.Home, Screen.Library, Screen.Player)
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground
+    ) {
+        NavHost(navController = navController, startDestination = Screen.Home.route) {
+            composable(Screen.Home.route) {
+                HomeScreen(onOpen = { navController.navigate(it.route) })
+            }
+            composable(Screen.Library.route) {
+                LibraryScreen(
+                    vm = vm,
+                    hasPermission = hasPermission,
+                    onRequestPermission = requestPermission,
+                    onOpenPlayer = { navController.navigate(Screen.Player.route) },
                     onBack = { navController.popBackStack() }
                 )
+            }
+            composable(Screen.Player.route) {
+                PlayerScreen(vm = vm, onBack = { navController.popBackStack() })
+            }
+            Screen.entries.filter { it !in realScreens }.forEach { screen ->
+                composable(screen.route) {
+                    PlaceholderScreen(
+                        title = screen.title,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
         }
     }
@@ -85,7 +155,7 @@ private fun PlaceholderScreen(title: String, onBack: () -> Unit) {
             style = MaterialTheme.typography.headlineMedium
         )
         Spacer(Modifier.height(8.dp))
-        Text(text = "Próximamente", color = MaterialTheme.colorScheme.onBackground)
+        Text(text = "Próximamente")
         Spacer(Modifier.height(24.dp))
         Button(onClick = onBack) { Text("Volver") }
     }
