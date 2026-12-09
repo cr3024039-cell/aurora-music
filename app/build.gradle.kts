@@ -15,7 +15,21 @@ android {
         versionName = "0.2.0"
     }
 
+    signingConfigs {
+        create("aurora") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            if (file("debug.keystore").exists()) {
+                signingConfig = signingConfigs.getByName("aurora")
+            }
+        }
         release {
             isMinifyEnabled = false
         }
