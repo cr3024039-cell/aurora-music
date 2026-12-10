@@ -1,8 +1,12 @@
 package com.aurora.music.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,10 +36,12 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -47,12 +53,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import com.aurora.music.data.Song
 import com.aurora.music.ui.navigation.Screen
 import com.aurora.music.ui.theme.LocalAuroraPalette
 
@@ -66,7 +74,16 @@ fun PlayerScreen(
     val song = vm.currentSong
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
+    var showCoverMenu by remember { mutableStateOf(false) }
+    var coverTarget by remember { mutableStateOf<Song?>(null) }
     val coverShape = RoundedCornerShape(24.dp)
+
+    val coverPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val target = coverTarget
+        if (uri != null && target != null) vm.setSongCover(target, uri)
+    }
 
     Column(
         modifier = Modifier
@@ -103,18 +120,38 @@ fun PlayerScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        SongCover(
-            song = song,
-            sizePx = 700,
+        Box(
             modifier = Modifier
                 .fillMaxWidth(0.9f)
                 .aspectRatio(1f)
-                .neonBorder(coverShape, 2.dp),
-            corner = 24.dp,
-            iconSize = 96.dp
+                .pointerInput(song?.id) {
+                    detectTapGestures(onLongPress = {
+                        if (song != null) {
+                            coverTarget = song
+                            showCoverMenu = true
+                        }
+                    })
+                }
+        ) {
+            SongCover(
+                song = song,
+                sizePx = 700,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .neonBorder(coverShape, 2.dp),
+                corner = 24.dp,
+                iconSize = 96.dp
+            )
+        }
+
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Mantén pulsada la portada para cambiarla",
+            color = p.onBackground.copy(alpha = 0.6f),
+            fontSize = 12.sp
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
 
         Text(
             text = song?.title ?: "Elige una canción en la Biblioteca",
@@ -239,6 +276,42 @@ fun PlayerScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (showCoverMenu) {
+        val target = coverTarget
+        AlertDialog(
+            onDismissRequest = { showCoverMenu = false },
+            title = { Text("Portada de la canción") },
+            text = {
+                Text(
+                    "La imagen que elijas se usa en el reproductor, en el panel de notificaciones y en la pantalla de bloqueo."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCoverMenu = false
+                    coverPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }) {
+                    Text("Elegir imagen")
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (target != null && vm.hasSongCover(target.id)) {
+                        TextButton(onClick = {
+                            vm.clearSongCover(target)
+                            showCoverMenu = false
+                        }) {
+                            Text("Quitar")
+                        }
+                    }
+                    TextButton(onClick = { showCoverMenu = false }) { Text("Cerrar") }
+                }
+            }
+        )
     }
 }
 
