@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,6 +66,23 @@ private fun AuroraContent(vm: PlayerViewModel) {
 
     var dim by remember { mutableFloatStateOf(DEFAULT_DIM) }
     LaunchedEffect(Unit) { dim = store.backgroundDim.first() }
+
+    var pendingCardKey by remember { mutableStateOf<String?>(null) }
+    val cardPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val key = pendingCardKey
+        if (uri != null && key != null) vm.setCardImage(key, uri)
+        pendingCardKey = null
+    }
+    val cardActions = remember {
+        CardActions(pick = { key ->
+            pendingCardKey = key
+            cardPicker.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        })
+    }
 
     val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -134,59 +153,85 @@ private fun AuroraContent(vm: PlayerViewModel) {
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-            ) {
-                NavHost(
-                    navController = navController,
-                    startDestination = Screen.Home.route,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    composable(Screen.Home.route) { HomeScreen(vm, open) }
-                    composable(Screen.Library.route) {
-                        LibraryScreen(vm, hasPermission, requestPermission)
-                    }
-                    composable(Screen.Player.route) { PlayerScreen(vm, back, open) }
-                    composable(Screen.Playlists.route) { PlaylistsScreen(vm, back) }
-                    composable(Screen.Themes.route) {
-                        ThemesScreen(
-                            vm = vm,
-                            dim = dim,
-                            onDimChange = { dim = it },
-                            onDimSaved = {
-                                val value = dim
-                                scope.launch { store.setBackgroundDim(value) }
-                            },
-                            onBack = back
-                        )
-                    }
-                    composable(Screen.Settings.route) { SettingsScreen(open) }
-                    composable(Screen.Equalizer.route) { EqualizerScreen(vm, back) }
-                    composable(Screen.Visualizer.route) {
-                        PlaceholderScreen("Visualizador", Icons.Filled.GraphicEq)
-                    }
-                    composable(Screen.Lyrics.route) {
-                        PlaceholderScreen("Letras", Icons.Filled.MusicNote, back)
-                    }
-                    composable(Screen.AuroraAi.route) {
-                        PlaceholderScreen("Aurora AI", Icons.Filled.AutoAwesome)
-                    }
-                }
+            StyledScreen(SCOPE_ALL, vm) {
+                CompositionLocalProvider(LocalCardActions provides cardActions) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .systemBarsPadding()
+                    ) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = Screen.Home.route,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            composable(Screen.Home.route) {
+                                StyledScreen(Screen.Home.route, vm) { HomeScreen(vm, open) }
+                            }
+                            composable(Screen.Library.route) {
+                                StyledScreen(Screen.Library.route, vm) {
+                                    LibraryScreen(vm, hasPermission, requestPermission)
+                                }
+                            }
+                            composable(Screen.Player.route) {
+                                StyledScreen(Screen.Player.route, vm) {
+                                    PlayerScreen(vm, back, open)
+                                }
+                            }
+                            composable(Screen.Playlists.route) {
+                                StyledScreen(Screen.Playlists.route, vm) {
+                                    PlaylistsScreen(vm, back)
+                                }
+                            }
+                            composable(Screen.Themes.route) {
+                                StyledScreen(Screen.Themes.route, vm) {
+                                    ThemesScreen(
+                                        vm = vm,
+                                        dim = dim,
+                                        onDimChange = { dim = it },
+                                        onDimSaved = {
+                                            val value = dim
+                                            scope.launch { store.setBackgroundDim(value) }
+                                        },
+                                        onBack = back
+                                    )
+                                }
+                            }
+                            composable(Screen.Settings.route) {
+                                StyledScreen(Screen.Settings.route, vm) {
+                                    SettingsScreen(vm, open)
+                                }
+                            }
+                            composable(Screen.Equalizer.route) {
+                                StyledScreen(Screen.Equalizer.route, vm) {
+                                    EqualizerScreen(vm, back)
+                                }
+                            }
+                            composable(Screen.Visualizer.route) {
+                                PlaceholderScreen("Visualizador", Icons.Filled.GraphicEq)
+                            }
+                            composable(Screen.Lyrics.route) {
+                                PlaceholderScreen("Letras", Icons.Filled.MusicNote, back)
+                            }
+                            composable(Screen.AuroraAi.route) {
+                                PlaceholderScreen("Aurora AI", Icons.Filled.AutoAwesome)
+                            }
+                        }
 
-                val song = vm.currentSong
-                if (song != null && route != Screen.Player.route) {
-                    MiniPlayer(
-                        song = song,
-                        playing = vm.playing,
-                        onPrevious = vm::previous,
-                        onToggle = vm::togglePlayPause,
-                        onClick = { open(Screen.Player) }
-                    )
-                }
-                if (route in tabRoutes) {
-                    AuroraBottomBar(currentRoute = route, onSelect = goTab)
+                        val song = vm.currentSong
+                        if (song != null && route != Screen.Player.route) {
+                            MiniPlayer(
+                                song = song,
+                                playing = vm.playing,
+                                onPrevious = vm::previous,
+                                onToggle = vm::togglePlayPause,
+                                onClick = { open(Screen.Player) }
+                            )
+                        }
+                        if (route in tabRoutes) {
+                            AuroraBottomBar(currentRoute = route, onSelect = goTab)
+                        }
+                    }
                 }
             }
         }
