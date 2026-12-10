@@ -9,7 +9,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -20,10 +22,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aurora.music.data.Song
-import com.aurora.music.ui.theme.AuroraColors
+import com.aurora.music.ui.theme.LocalAuroraPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -56,7 +58,13 @@ object ArtworkLoader {
 }
 
 @Composable
-fun SongCover(song: Song?, sizePx: Int, modifier: Modifier = Modifier) {
+fun SongCover(
+    song: Song?,
+    sizePx: Int,
+    modifier: Modifier = Modifier,
+    corner: Dp = 12.dp
+) {
+    val p = LocalAuroraPalette.current
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, song?.id) {
         value = null
@@ -64,8 +72,8 @@ fun SongCover(song: Song?, sizePx: Int, modifier: Modifier = Modifier) {
     }
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(AuroraColors.Surface),
+            .clip(RoundedCornerShape(corner))
+            .background(p.surface),
         contentAlignment = Alignment.Center
     ) {
         val image = bitmap
@@ -77,7 +85,11 @@ fun SongCover(song: Song?, sizePx: Int, modifier: Modifier = Modifier) {
                 modifier = Modifier.matchParentSize()
             )
         } else {
-            Text("♪", color = AuroraColors.Purple, fontSize = 28.sp)
+            Icon(
+                Icons.Filled.MusicNote,
+                contentDescription = null,
+                tint = p.primary.copy(alpha = 0.8f)
+            )
         }
     }
 }
