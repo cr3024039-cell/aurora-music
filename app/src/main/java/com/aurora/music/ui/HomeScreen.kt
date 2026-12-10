@@ -1,7 +1,8 @@
+
 package com.aurora.music.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.clickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,8 +49,15 @@ import com.aurora.music.ui.theme.LocalAuroraPalette
 @Composable
 fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
     val p = LocalAuroraPalette.current
-    val albums = remember(vm.songs) { vm.songs.map { it.album }.distinct().size }
-    val artists = remember(vm.songs) { vm.songs.map { it.artist }.distinct().size }
+
+    val albums = remember(vm.songs) {
+        vm.songs.map { it.album }.distinct().size
+    }
+
+    val artists = remember(vm.songs) {
+        vm.songs.map { it.artist }.distinct().size
+    }
+
     val searchShape = RoundedCornerShape(28.dp)
     val cardShape = RoundedCornerShape(20.dp)
 
@@ -61,6 +68,8 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+
+        // ENCABEZADO
         Row(
             modifier = Modifier.padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -71,7 +80,9 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
                 tint = p.primary,
                 modifier = Modifier.size(32.dp)
             )
+
             Spacer(Modifier.width(8.dp))
+
             Text(
                 text = "AURORA MUSIC",
                 color = p.onBackground,
@@ -80,6 +91,7 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
             )
         }
 
+        // BUSCADOR
         AuroraCard(
             vm = vm,
             key = "home_search",
@@ -93,19 +105,32 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = p.onBackground)
+                Icon(
+                    Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = p.onBackground
+                )
+
                 Spacer(Modifier.width(12.dp))
-                Text("Buscar música…", color = p.onBackground.copy(alpha = 0.7f))
+
+                Text(
+                    "Buscar música…",
+                    color = p.onBackground.copy(alpha = 0.7f)
+                )
             }
         }
 
+        // RECOMENDADO
         AuroraCard(
             vm = vm,
             key = "home_recommended",
             shape = cardShape,
             modifier = Modifier.fillMaxWidth(),
             background = Brush.horizontalGradient(
-                listOf(p.primary.copy(alpha = 0.55f), p.secondary.copy(alpha = 0.55f))
+                listOf(
+                    p.primary.copy(alpha = 0.55f),
+                    p.secondary.copy(alpha = 0.55f)
+                )
             ),
             bordered = false,
             onClick = { vm.playShuffled() }
@@ -116,19 +141,23 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
                     .padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(
                         text = "Recomendado para ti",
                         color = p.onBackground,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
+
                     Text(
                         text = "Reproducción aleatoria de tu música",
                         color = p.onBackground.copy(alpha = 0.85f),
                         fontSize = 13.sp
                     )
                 }
+
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -147,31 +176,69 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
             }
         }
 
+        // TU COLECCIÓN
         SectionHeader("Tu colección")
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             CollectionTile(
-                vm, "home_songs", Icons.Filled.MusicNote, "Canciones",
-                vm.songs.size.toString(), Modifier.weight(1f)
-            ) { onOpen(Screen.Library) }
+                vm,
+                "home_songs",
+                Icons.Filled.MusicNote,
+                "Canciones",
+                vm.songs.size.toString(),
+                Modifier.weight(1f)
+            ) {
+                onOpen(Screen.Library)
+            }
+
             CollectionTile(
-                vm, "home_albums", Icons.Filled.Album, "Álbumes",
-                albums.toString(), Modifier.weight(1f)
-            ) { onOpen(Screen.Library) }
+                vm,
+                "home_albums",
+                Icons.Filled.Album,
+                "Álbumes",
+                albums.toString(),
+                Modifier.weight(1f)
+            ) {
+                onOpen(Screen.Library)
+            }
+
             CollectionTile(
-                vm, "home_artists", Icons.Filled.Person, "Artistas",
-                artists.toString(), Modifier.weight(1f)
-            ) { onOpen(Screen.Library) }
+                vm,
+                "home_artists",
+                Icons.Filled.Person,
+                "Artistas",
+                artists.toString(),
+                Modifier.weight(1f)
+            ) {
+                onOpen(Screen.Library)
+            }
+
             CollectionTile(
-                vm, "home_lists", Icons.Filled.LibraryMusic, "Listas",
-                vm.playlists.size.toString(), Modifier.weight(1f)
-            ) { onOpen(Screen.Playlists) }
+                vm,
+                "home_lists",
+                Icons.Filled.LibraryMusic,
+                "Listas",
+                vm.playlists.size.toString(),
+                Modifier.weight(1f)
+            ) {
+                onOpen(Screen.Playlists)
+            }
         }
 
-        SectionHeader("Listas de reproducción", "Ver todo") { onOpen(Screen.Playlists) }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // LISTAS DE REPRODUCCIÓN
+        SectionHeader(
+            "Listas de reproducción",
+            "Ver todo"
+        ) {
+            onOpen(Screen.Playlists)
+        }
+
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
                 PlaylistCard(
                     vm = vm,
@@ -180,9 +247,16 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
                     subtitle = "${vm.favorites.size} canciones",
                     icon = Icons.Filled.Favorite,
                     cover = vm.favoriteSongs.firstOrNull()
-                ) { onOpen(Screen.Playlists) }
+                ) {
+                    onOpen(Screen.Playlists)
+                }
             }
-            items(vm.playlists, key = { it.id }) { playlist ->
+
+            items(
+                vm.playlists,
+                key = { it.id }
+            ) { playlist ->
+
                 PlaylistCard(
                     vm = vm,
                     key = "home_pl_${playlist.id}",
@@ -190,15 +264,22 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
                     subtitle = "${playlist.songIds.size} canciones",
                     icon = Icons.Filled.LibraryMusic,
                     cover = vm.songsOf(playlist).firstOrNull()
-                ) { onOpen(Screen.Playlists) }
+                ) {
+                    onOpen(Screen.Playlists)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = {}) {
+private fun SectionHeader(
+    title: String,
+    action: String? = null,
+    onAction: () -> Unit = {}
+) {
     val p = LocalAuroraPalette.current
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -210,6 +291,7 @@ private fun SectionHeader(title: String, action: String? = null, onAction: () ->
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f)
         )
+
         if (action != null) {
             Text(
                 text = "$action ›",
@@ -232,6 +314,7 @@ private fun CollectionTile(
     onClick: () -> Unit
 ) {
     val p = LocalAuroraPalette.current
+
     AuroraCard(
         vm = vm,
         key = key,
@@ -245,8 +328,15 @@ private fun CollectionTile(
                 .padding(vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(icon, contentDescription = null, tint = p.primary, modifier = Modifier.size(28.dp))
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = p.primary,
+                modifier = Modifier.size(28.dp)
+            )
+
             Spacer(Modifier.size(6.dp))
+
             Text(
                 text = label,
                 color = p.onBackground,
@@ -254,7 +344,12 @@ private fun CollectionTile(
                 maxLines = 1,
                 textAlign = TextAlign.Center
             )
-            Text(text = count, color = p.onBackground.copy(alpha = 0.7f), fontSize = 12.sp)
+
+            Text(
+                text = count,
+                color = p.onBackground.copy(alpha = 0.7f),
+                fontSize = 12.sp
+            )
         }
     }
 }
@@ -270,15 +365,23 @@ private fun PlaylistCard(
     onClick: () -> Unit
 ) {
     val p = LocalAuroraPalette.current
+
     val hasImage = (vm.cardImages[key] ?: 0L) != 0L
-    Column(modifier = Modifier.width(120.dp)) {
+
+    Column(
+        modifier = Modifier.width(120.dp)
+    ) {
         AuroraCard(
             vm = vm,
             key = key,
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.size(120.dp),
             background = Brush.linearGradient(
-                listOf(p.primary.copy(alpha = 0.6f), p.secondary.copy(alpha = 0.4f), p.surface)
+                listOf(
+                    p.primary.copy(alpha = 0.6f),
+                    p.secondary.copy(alpha = 0.4f),
+                    p.surface
+                )
             ),
             onClick = onClick
         ) {
@@ -288,7 +391,12 @@ private fun PlaylistCard(
                     contentAlignment = Alignment.Center
                 ) {
                     if (cover != null) {
-                        SongCover(cover, 300, Modifier.fillMaxSize(), corner = 16.dp)
+                        SongCover(
+                            cover,
+                            300,
+                            Modifier.fillMaxSize(),
+                            corner = 16.dp
+                        )
                     } else {
                         Icon(
                             icon,
@@ -300,7 +408,9 @@ private fun PlaylistCard(
                 }
             }
         }
+
         Spacer(Modifier.size(6.dp))
+
         Text(
             text = name,
             color = p.onBackground,
@@ -309,6 +419,11 @@ private fun PlaylistCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(text = subtitle, color = p.onBackground.copy(alpha = 0.7f), fontSize = 12.sp)
+
+        Text(
+            text = subtitle,
+            color = p.onBackground.copy(alpha = 0.7f),
+            fontSize = 12.sp
+        )
     }
 }
