@@ -6,12 +6,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.auroraDataStore: DataStore<Preferences> by preferencesDataStore(name = "aurora")
+
+const val BACKGROUND_FILE = "background.img"
 
 data class LastPlayback(
     val songId: Long,
@@ -25,12 +28,40 @@ class AuroraStore(private val context: Context) {
     private val lastSongKey = longPreferencesKey("last_song_id")
     private val lastPositionKey = longPreferencesKey("last_position_ms")
     private val lastSourceKey = stringPreferencesKey("last_source")
+    private val themeKey = stringPreferencesKey("theme_id")
+    private val backgroundKey = longPreferencesKey("background_version")
+    private val favoritesKey = stringSetPreferencesKey("favorite_ids")
 
     val playlists: Flow<List<Playlist>> =
         context.auroraDataStore.data.map { PlaylistJson.decode(it[playlistsKey]) }
 
+    val themeId: Flow<String?> =
+        context.auroraDataStore.data.map { it[themeKey] }
+
+    val backgroundVersion: Flow<Long> =
+        context.auroraDataStore.data.map { it[backgroundKey] ?: 0L }
+
+    val favorites: Flow<Set<Long>> =
+        context.auroraDataStore.data.map { prefs ->
+            (prefs[favoritesKey] ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet()
+        }
+
     suspend fun savePlaylists(list: List<Playlist>) {
         context.auroraDataStore.edit { it[playlistsKey] = PlaylistJson.encode(list) }
+    }
+
+    suspend fun setTheme(id: String) {
+        context.auroraDataStore.edit { it[themeKey] = id }
+    }
+
+    suspend fun setBackgroundVersion(version: Long) {
+        context.auroraDataStore.edit { it[backgroundKey] = version }
+    }
+
+    suspend fun saveFavorites(ids: Set<Long>) {
+        context.auroraDataStore.edit { prefs ->
+            prefs[favoritesKey] = ids.map { it.toString() }.toSet()
+        }
     }
 
     suspend fun saveLastPlayback(songId: Long, positionMs: Long, source: String) {
