@@ -14,11 +14,18 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -36,6 +43,9 @@ fun LibraryScreen(
     onOpenPlayer: () -> Unit,
     onBack: () -> Unit
 ) {
+    var songToAdd by remember { mutableStateOf<Song?>(null) }
+    var creatingFor by remember { mutableStateOf<Song?>(null) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -100,7 +110,11 @@ fun LibraryScreen(
                             song = song,
                             selected = song.id == vm.currentSong?.id,
                             onClick = { vm.playSong(song) }
-                        )
+                        ) {
+                            TextButton(onClick = { songToAdd = song }) {
+                                Text("＋", fontSize = 20.sp)
+                            }
+                        }
                     }
                 }
             }
@@ -115,15 +129,63 @@ fun LibraryScreen(
             )
         }
     }
+
+    songToAdd?.let { song ->
+        AlertDialog(
+            onDismissRequest = { songToAdd = null },
+            title = { Text("Añadir a lista") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    if (vm.playlists.isEmpty()) {
+                        Text("Aún no tienes listas.")
+                    }
+                    vm.playlists.forEach { playlist ->
+                        TextButton(onClick = {
+                            vm.addToPlaylist(playlist.id, song)
+                            songToAdd = null
+                        }) {
+                            Text(playlist.name)
+                        }
+                    }
+                    TextButton(onClick = {
+                        creatingFor = song
+                        songToAdd = null
+                    }) {
+                        Text("＋ Nueva lista…")
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { songToAdd = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    creatingFor?.let { song ->
+        NameDialog(
+            title = "Nueva lista",
+            onConfirm = { name ->
+                vm.createPlaylist(name, song)
+                creatingFor = null
+            },
+            onDismiss = { creatingFor = null }
+        )
+    }
 }
 
 @Composable
-private fun SongRow(song: Song, selected: Boolean, onClick: () -> Unit) {
+fun SongRow(
+    song: Song,
+    selected: Boolean,
+    onClick: () -> Unit,
+    trailing: @Composable () -> Unit = {}
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SongCover(song, 96, Modifier.size(48.dp))
@@ -149,11 +211,12 @@ private fun SongRow(song: Song, selected: Boolean, onClick: () -> Unit) {
             color = AuroraColors.OnDark.copy(alpha = 0.6f),
             fontSize = 13.sp
         )
+        trailing()
     }
 }
 
 @Composable
-private fun MiniPlayer(
+fun MiniPlayer(
     song: Song,
     playing: Boolean,
     onToggle: () -> Unit,
