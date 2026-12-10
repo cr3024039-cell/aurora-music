@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.map
 private val Context.auroraDataStore: DataStore<Preferences> by preferencesDataStore(name = "aurora")
 
 const val BACKGROUND_FILE = "background.img"
+const val DEFAULT_DIM = 0.65f
 
 data class LastPlayback(
     val songId: Long,
@@ -31,6 +33,7 @@ class AuroraStore(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme_id")
     private val backgroundKey = longPreferencesKey("background_version")
     private val favoritesKey = stringSetPreferencesKey("favorite_ids")
+    private val dimKey = floatPreferencesKey("background_dim")
 
     val playlists: Flow<List<Playlist>> =
         context.auroraDataStore.data.map { PlaylistJson.decode(it[playlistsKey]) }
@@ -40,6 +43,9 @@ class AuroraStore(private val context: Context) {
 
     val backgroundVersion: Flow<Long> =
         context.auroraDataStore.data.map { it[backgroundKey] ?: 0L }
+
+    val backgroundDim: Flow<Float> =
+        context.auroraDataStore.data.map { it[dimKey] ?: DEFAULT_DIM }
 
     val favorites: Flow<Set<Long>> =
         context.auroraDataStore.data.map { prefs ->
@@ -56,6 +62,10 @@ class AuroraStore(private val context: Context) {
 
     suspend fun setBackgroundVersion(version: Long) {
         context.auroraDataStore.edit { it[backgroundKey] = version }
+    }
+
+    suspend fun setBackgroundDim(value: Float) {
+        context.auroraDataStore.edit { it[dimKey] = value }
     }
 
     suspend fun saveFavorites(ids: Set<Long>) {
