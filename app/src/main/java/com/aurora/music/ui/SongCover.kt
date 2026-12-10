@@ -8,6 +8,7 @@ import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
@@ -18,6 +19,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -62,7 +64,8 @@ fun SongCover(
     song: Song?,
     sizePx: Int,
     modifier: Modifier = Modifier,
-    corner: Dp = 12.dp
+    corner: Dp = 12.dp,
+    iconSize: Dp = 24.dp
 ) {
     val p = LocalAuroraPalette.current
     val context = LocalContext.current
@@ -73,7 +76,15 @@ fun SongCover(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
-            .background(p.surface),
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        p.primary.copy(alpha = 0.45f),
+                        p.secondary.copy(alpha = 0.35f),
+                        p.surface
+                    )
+                )
+            ),
         contentAlignment = Alignment.Center
     ) {
         val image = bitmap
@@ -88,7 +99,8 @@ fun SongCover(
             Icon(
                 Icons.Filled.MusicNote,
                 contentDescription = null,
-                tint = p.primary.copy(alpha = 0.8f)
+                tint = p.onBackground.copy(alpha = 0.85f),
+                modifier = Modifier.size(iconSize)
             )
         }
     }
