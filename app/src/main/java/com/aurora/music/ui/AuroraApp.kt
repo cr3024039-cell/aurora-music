@@ -76,7 +76,8 @@ fun AuroraApp(vm: PlayerViewModel = viewModel()) {
         if (hasPermission) vm.loadSongs()
     }
 
-    val realScreens = setOf(Screen.Home, Screen.Library, Screen.Player)
+    val realScreens = setOf(Screen.Home, Screen.Library, Screen.Player, Screen.Playlists)
+    val openPlayer: () -> Unit = { navController.navigate(Screen.Player.route) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -92,12 +93,19 @@ fun AuroraApp(vm: PlayerViewModel = viewModel()) {
                     vm = vm,
                     hasPermission = hasPermission,
                     onRequestPermission = requestPermission,
-                    onOpenPlayer = { navController.navigate(Screen.Player.route) },
+                    onOpenPlayer = openPlayer,
                     onBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.Player.route) {
                 PlayerScreen(vm = vm, onBack = { navController.popBackStack() })
+            }
+            composable(Screen.Playlists.route) {
+                PlaylistsScreen(
+                    vm = vm,
+                    onOpenPlayer = openPlayer,
+                    onBack = { navController.popBackStack() }
+                )
             }
             Screen.entries.filter { it !in realScreens }.forEach { screen ->
                 composable(screen.route) {
