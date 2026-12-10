@@ -37,6 +37,8 @@ class AuroraStore(private val context: Context) {
     private val audioKey = stringPreferencesKey("audio_json")
     private val presetsKey = stringPreferencesKey("eq_custom_presets")
     private val eqBandsKey = stringPreferencesKey("eq_band_freqs")
+    private val textStylesKey = stringPreferencesKey("text_styles_json")
+    private val cardImagesKey = stringPreferencesKey("card_images_json")
 
     val playlists: Flow<List<Playlist>> =
         context.auroraDataStore.data.map { PlaylistJson.decode(it[playlistsKey]) }
@@ -67,6 +69,12 @@ class AuroraStore(private val context: Context) {
                 .split(",")
                 .mapNotNull { it.trim().toIntOrNull() }
         }
+
+    val textStyles: Flow<Map<String, TextStyleSetting>> =
+        context.auroraDataStore.data.map { StyleJson.decodeTextStyles(it[textStylesKey]) }
+
+    val cardImages: Flow<Map<String, Long>> =
+        context.auroraDataStore.data.map { StyleJson.decodeCardImages(it[cardImagesKey]) }
 
     suspend fun savePlaylists(list: List<Playlist>) {
         context.auroraDataStore.edit { it[playlistsKey] = PlaylistJson.encode(list) }
@@ -100,6 +108,14 @@ class AuroraStore(private val context: Context) {
 
     suspend fun setEqBands(freqsHz: List<Int>) {
         context.auroraDataStore.edit { it[eqBandsKey] = freqsHz.joinToString(",") }
+    }
+
+    suspend fun saveTextStyles(map: Map<String, TextStyleSetting>) {
+        context.auroraDataStore.edit { it[textStylesKey] = StyleJson.encodeTextStyles(map) }
+    }
+
+    suspend fun saveCardImages(map: Map<String, Long>) {
+        context.auroraDataStore.edit { it[cardImagesKey] = StyleJson.encodeCardImages(map) }
     }
 
     suspend fun saveLastPlayback(songId: Long, positionMs: Long, source: String) {
