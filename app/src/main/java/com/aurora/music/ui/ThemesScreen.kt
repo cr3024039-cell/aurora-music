@@ -83,6 +83,11 @@ fun ThemesScreen(
     ) { uri ->
         if (uri != null) vm.setBackground(uri)
     }
+    val defaultCoverPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) vm.setDefaultCover(uri)
+    }
     var scope by remember { mutableStateOf(SCOPE_ALL) }
     val setting = vm.styleFor(scope)
     val previewShape = RoundedCornerShape(16.dp)
@@ -191,6 +196,37 @@ fun ThemesScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Quitar todas las imágenes de tarjetas")
+                }
+            }
+
+            Text(
+                text = "Portada predeterminada",
+                color = p.onBackground,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            Text(
+                text = "Se usa en las canciones que no tienen portada: en el reproductor, en el panel de notificaciones y en la pantalla de bloqueo. Para una sola canción, mantén pulsada su portada en el reproductor.",
+                color = p.onBackground.copy(alpha = 0.8f),
+                fontSize = 13.sp
+            )
+            Button(
+                onClick = {
+                    defaultCoverPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Elegir portada predeterminada")
+            }
+            if (vm.defaultCoverVersion != 0L) {
+                OutlinedButton(
+                    onClick = { vm.clearDefaultCover() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Quitar portada predeterminada")
                 }
             }
 
