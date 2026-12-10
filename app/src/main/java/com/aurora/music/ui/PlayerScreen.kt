@@ -46,21 +46,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import com.aurora.music.data.AudioInfo
+import com.aurora.music.data.AudioInfoReader
+import com.aurora.music.data.QualityLevel
 import com.aurora.music.data.Song
+import com.aurora.music.data.qualityOf
+import com.aurora.music.data.summaryOf
 import com.aurora.music.ui.navigation.Screen
 import com.aurora.music.ui.theme.LocalAuroraPalette
 
@@ -71,12 +79,18 @@ fun PlayerScreen(
     onOpen: (Screen) -> Unit
 ) {
     val p = LocalAuroraPalette.current
+    val context = LocalContext.current
     val song = vm.currentSong
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var showCoverMenu by remember { mutableStateOf(false) }
     var coverTarget by remember { mutableStateOf<Song?>(null) }
     val coverShape = RoundedCornerShape(24.dp)
+
+    val info by produceState<AudioInfo?>(null, song?.id) {
+        value = null
+        value = if (song == null) null else AudioInfoReader.read(context, song)
+    }
 
     val coverPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -171,7 +185,23 @@ fun PlayerScreen(
         )
         if (song != null) {
             Spacer(Modifier.height(8.dp))
-            FormatBadge(song.format)
+            val level = info?.let { qualityOf(it) } ?: QualityLevel.UNKNOWN
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FormatBadge(song.format)
+                if (level != QualityLevel.UNKNOWN) QualityBadge(level)
+            }
+            val summary = info?.let { summaryOf(it) }.orEmpty()
+            if (summary.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = summary,
+                    color = p.onBackground.copy(alpha = 0.7f),
+                    fontSize = 12.sp
+                )
+            }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -325,6 +355,26 @@ private fun FormatBadge(text: String) {
             .padding(horizontal = 12.dp, vertical = 3.dp)
     ) {
         Text(text, color = p.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun QualityBadge(level: QualityLevel) {
+    val p = LocalAuroraPalette.current
+    val color = when (level) {
+        QualityLevel.LOSSLESS, QualityLevel.HIGH -> p.primary
+        QualityLevel.GOOD -> p.secondary
+        QualityLevel.MEDIUM -> p.onBackground.copy(alpha = 0.85f)
+        QualityLevel.LOW -> Color(0xFFFFB74D)
+        QualityLevel.UNKNOWN -> p.onBackground
+    }
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .border(1.dp, color, shape)
+            .padding(horizontal = 12.dp, vertical = 3.dp)
+    ) {
+        Text(level.label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
