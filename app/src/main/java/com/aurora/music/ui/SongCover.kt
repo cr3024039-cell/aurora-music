@@ -1,10 +1,6 @@
 package com.aurora.music.ui
 
 import android.content.Context
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
-import android.os.Build
-import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,6 +22,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aurora.music.data.CoverResolver
+import com.aurora.music.data.CoverState
 import com.aurora.music.data.Song
 import com.aurora.music.ui.theme.LocalAuroraPalette
 import kotlinx.coroutines.Dispatchers
@@ -34,28 +32,7 @@ import kotlinx.coroutines.withContext
 object ArtworkLoader {
     suspend fun load(context: Context, song: Song, sizePx: Int): ImageBitmap? =
         withContext(Dispatchers.IO) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    context.contentResolver
-                        .loadThumbnail(song.uri, Size(sizePx, sizePx), null)
-                        .asImageBitmap()
-                } else {
-                    val retriever = MediaMetadataRetriever()
-                    try {
-                        retriever.setDataSource(context, song.uri)
-                        val bytes = retriever.embeddedPicture
-                        if (bytes == null) {
-                            null
-                        } else {
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                        }
-                    } finally {
-                        retriever.release()
-                    }
-                }
-            } catch (e: Exception) {
-                null
-            }
+            CoverResolver.resolve(context, song.id, sizePx)?.asImageBitmap()
         }
 }
 
@@ -69,7 +46,8 @@ fun SongCover(
 ) {
     val p = LocalAuroraPalette.current
     val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, song?.id) {
+    val tick = CoverState.tick
+    val bitmap by produceState<ImageBitmap?>(null, song?.id, tick) {
         value = null
         value = if (song == null) null else ArtworkLoader.load(context, song, sizePx)
     }
