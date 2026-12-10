@@ -20,8 +20,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,8 +34,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.aurora.music.data.AuroraStore
+import com.aurora.music.data.DEFAULT_DIM
 import com.aurora.music.ui.navigation.Screen
 import com.aurora.music.ui.theme.AuroraTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Composable
 fun AuroraApp(vm: PlayerViewModel = viewModel()) {
@@ -54,6 +60,11 @@ fun AuroraApp(vm: PlayerViewModel = viewModel()) {
 private fun AuroraContent(vm: PlayerViewModel) {
     val navController = rememberNavController()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val store = remember { AuroraStore(context.applicationContext) }
+
+    var dim by remember { mutableFloatStateOf(DEFAULT_DIM) }
+    LaunchedEffect(Unit) { dim = store.backgroundDim.first() }
 
     val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -118,7 +129,7 @@ private fun AuroraContent(vm: PlayerViewModel) {
     }
     val back: () -> Unit = { navController.popBackStack() }
 
-    AuroraBackground(vm.backgroundVersion) {
+    AuroraBackground(vm.backgroundVersion, dim) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color.Transparent,
@@ -140,7 +151,18 @@ private fun AuroraContent(vm: PlayerViewModel) {
                     }
                     composable(Screen.Player.route) { PlayerScreen(vm, back, open) }
                     composable(Screen.Playlists.route) { PlaylistsScreen(vm, back) }
-                    composable(Screen.Themes.route) { ThemesScreen(vm, back) }
+                    composable(Screen.Themes.route) {
+                        ThemesScreen(
+                            vm = vm,
+                            dim = dim,
+                            onDimChange = { dim = it },
+                            onDimSaved = {
+                                val value = dim
+                                scope.launch { store.setBackgroundDim(value) }
+                            },
+                            onBack = back
+                        )
+                    }
                     composable(Screen.Settings.route) { SettingsScreen(open) }
                     composable(Screen.Equalizer.route) {
                         PlaceholderScreen("Ecualizador", Icons.Filled.Equalizer, back)
