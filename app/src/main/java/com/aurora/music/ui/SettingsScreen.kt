@@ -58,7 +58,7 @@ fun SettingsScreen(onOpen: (Screen) -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .background(p.surface.copy(alpha = 0.9f))
+                    .background(p.surface.copy(alpha = 0.92f))
                     .neonBorder(shape)
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -82,7 +82,7 @@ fun SettingsScreen(onOpen: (Screen) -> Unit) {
                     )
                     Text(
                         text = "Versión 0.4.0 Ultra",
-                        color = p.onBackground.copy(alpha = 0.6f),
+                        color = p.onBackground.copy(alpha = 0.75f),
                         fontSize = 13.sp
                     )
                 }
@@ -129,7 +129,7 @@ private fun SettingsItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(p.surface.copy(alpha = 0.7f))
+            .background(p.surface.copy(alpha = 0.88f))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -137,19 +137,19 @@ private fun SettingsItem(
         Icon(
             icon,
             contentDescription = null,
-            tint = if (enabled) p.primary else p.onBackground.copy(alpha = 0.4f),
+            tint = if (enabled) p.primary else p.onBackground.copy(alpha = 0.6f),
             modifier = Modifier.size(26.dp)
         )
         Spacer(Modifier.width(14.dp))
         Column {
             Text(
                 text = title,
-                color = p.onBackground.copy(alpha = if (enabled) 1f else 0.55f),
+                color = p.onBackground.copy(alpha = if (enabled) 1f else 0.85f),
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = if (enabled) subtitle else "$subtitle · Próximamente",
-                color = p.onBackground.copy(alpha = 0.55f),
+                color = p.onBackground.copy(alpha = 0.75f),
                 fontSize = 12.sp
             )
         }
