@@ -530,6 +530,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         updateAudio(audio.copy(loudness = enabled))
     }
 
+    fun setEnhance(enabled: Boolean) {
+        updateAudio(audio.copy(enhance = enabled))
+    }
+
+    fun setEnhanceLevel(level: Float) {
+        updateAudio(audio.copy(enhanceLevel = level.coerceIn(0f, 1f)))
+    }
+
     fun applyPreset(preset: EqPreset) {
         updateAudio(
             audio.copy(
