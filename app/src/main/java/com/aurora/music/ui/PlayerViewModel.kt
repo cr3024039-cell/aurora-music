@@ -19,6 +19,8 @@ import androidx.media3.session.SessionToken
 import com.aurora.music.data.AudioSettings
 import com.aurora.music.data.AuroraStore
 import com.aurora.music.data.BACKGROUND_FILE
+import com.aurora.music.data.COVER_SCHEME
+import com.aurora.music.data.CoverState
 import com.aurora.music.data.EqPreset
 import com.aurora.music.data.EqPresets
 import com.aurora.music.data.LastPlayback
@@ -27,6 +29,8 @@ import com.aurora.music.data.Playlist
 import com.aurora.music.data.Song
 import com.aurora.music.data.TextStyleSetting
 import com.aurora.music.data.cardImageFile
+import com.aurora.music.data.defaultCoverFile
+import com.aurora.music.data.songCoverFile
 import com.aurora.music.playback.PlaybackService
 import com.aurora.music.ui.theme.AuroraPalette
 import com.aurora.music.ui.theme.paletteById
@@ -102,6 +106,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var textStyles by mutableStateOf<Map<String, TextStyleSetting>>(emptyMap())
         private set
     var cardImages by mutableStateOf<Map<String, Long>>(emptyMap())
+        private set
+
+    var songCovers by mutableStateOf<Map<String, Long>>(emptyMap())
+        private set
+    var defaultCoverVersion by mutableLongStateOf(0L)
         private set
 
     val palette: AuroraPalette
@@ -184,6 +193,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             textStyles = store.textStyles.first()
             cardImages = store.cardImages.first()
+            songCovers = store.songCovers.first()
+            defaultCoverVersion = store.defaultCoverVersion.first()
             store.themeId.collect {
                 themeId = it ?: "aurora"
                 settingsLoaded = true
@@ -355,28 +366,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setBackground(uri: Uri) {
         viewModelScope.launch {
-            val copied = withContext(Dispatchers.IO) {
-                try {
-                    val app = getApplication<Application>()
-                    app.contentResolver.openInputStream(uri)?.use { input ->
-                        File(app.filesDir, BACKGROUND_FILE).outputStream().use { out ->
-                            input.copyTo(out)
-                        }
-                        true
-                    } ?: false
-                } catch (e: Exception) {
-                    false
-                }
-            }
-            if (copied) store.setBackgroundVersion(System.currentTimeMillis())
+            val target = File(getApplication<Application>().filesDir, BACKGROUND_FILE)
+            if (copyUriTo(uri, target)) store.setBackgroundVersion(System.currentTimeMillis())
         }
     }
 
     fun clearBackground() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                File(getApplication<Application>().filesDir, BACKGROUND_FILE).delete()
-            }
+            deleteFile(File(getApplication<Application>().filesDir, BACKGROUND_FILE))
             store.setBackgroundVersion(0L)
         }
     }
@@ -404,20 +401,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setCardImage(key: String, uri: Uri) {
         viewModelScope.launch {
-            val copied = withContext(Dispatchers.IO) {
-                try {
-                    val app = getApplication<Application>()
-                    app.contentResolver.openInputStream(uri)?.use { input ->
-                        cardImageFile(app.filesDir, key).outputStream().use { out ->
-                            input.copyTo(out)
-                        }
-                        true
-                    } ?: false
-                } catch (e: Exception) {
-                    false
-                }
-            }
-            if (copied) {
+            val target = cardImageFile(getApplication<Application>().filesDir, key)
+            if (copyUriTo(uri, target)) {
                 val updated = cardImages + (key to System.currentTimeMillis())
                 cardImages = updated
                 store.saveCardImages(updated)
@@ -427,9 +412,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearCardImage(key: String) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                cardImageFile(getApplication<Application>().filesDir, key).delete()
-            }
+            deleteFile(cardImageFile(getApplication<Application>().filesDir, key))
             val updated = cardImages - key
             cardImages = updated
             store.saveCardImages(updated)
@@ -439,13 +422,79 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun clearAllCardImages() {
         val keys = cardImages.keys.toList()
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                val dir = getApplication<Application>().filesDir
-                keys.forEach { cardImageFile(dir, it).delete() }
-            }
+            val dir = getApplication<Application>().filesDir
+            keys.forEach { deleteFile(cardImageFile(dir, it)) }
             cardImages = emptyMap()
             store.saveCardImages(emptyMap())
         }
+    }
+
+    // ---------- Portadas ----------
+
+    fun hasSongCover(songId: Long): Boolean =
+        (songCovers[songId.toString()] ?: 0L) != 0L
+
+    fun setSongCover(song: Song, uri: Uri) {
+        viewModelScope.launch {
+            val target = songCoverFile(getApplication<Application>().filesDir, song.id)
+            if (copyUriTo(uri, target)) {
+                val updated = songCovers + (song.id.toString() to System.currentTimeMillis())
+                songCovers = updated
+                store.saveSongCovers(updated)
+                onCoversChanged()
+            }
+        }
+    }
+
+    fun clearSongCover(song: Song) {
+        viewModelScope.launch {
+            deleteFile(songCoverFile(getApplication<Application>().filesDir, song.id))
+            val updated = songCovers - song.id.toString()
+            songCovers = updated
+            store.saveSongCovers(updated)
+            onCoversChanged()
+        }
+    }
+
+    fun setDefaultCover(uri: Uri) {
+        viewModelScope.launch {
+            val target = defaultCoverFile(getApplication<Application>().filesDir)
+            if (copyUriTo(uri, target)) {
+                val version = System.currentTimeMillis()
+                defaultCoverVersion = version
+                store.setDefaultCoverVersion(version)
+                onCoversChanged()
+            }
+        }
+    }
+
+    fun clearDefaultCover() {
+        viewModelScope.launch {
+            deleteFile(defaultCoverFile(getApplication<Application>().filesDir))
+            defaultCoverVersion = 0L
+            store.setDefaultCoverVersion(0L)
+            onCoversChanged()
+        }
+    }
+
+    private fun onCoversChanged() {
+        CoverState.tick += 1
+        refreshCurrentItemMetadata()
+    }
+
+    private fun coverUriFor(song: Song): Uri {
+        val version = "${songCovers[song.id.toString()] ?: 0L}_$defaultCoverVersion"
+        return Uri.parse("$COVER_SCHEME://song/${song.id}?v=$version")
+    }
+
+    /** Actualiza la imagen de la canción que suena sin interrumpirla. */
+    private fun refreshCurrentItemMetadata() {
+        val c = controller ?: return
+        val song = currentSong ?: return
+        val index = c.currentMediaItemIndex
+        if (index < 0 || index >= c.mediaItemCount) return
+        if (c.getMediaItemAt(index).mediaId != song.id.toString()) return
+        c.replaceMediaItem(index, song.toMediaItem())
     }
 
     // ---------- Audio ----------
@@ -537,6 +586,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     // ---------- Internos ----------
 
+    private suspend fun copyUriTo(uri: Uri, target: File): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                val app = getApplication<Application>()
+                app.contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { out -> input.copyTo(out) }
+                    true
+                } ?: false
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+    private suspend fun deleteFile(file: File) {
+        withContext(Dispatchers.IO) { file.delete() }
+    }
+
     private fun signatureOf(source: String, queue: List<Song>): Int =
         source.hashCode() * 31 + queue.map { it.id }.hashCode()
 
@@ -595,7 +661,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     .setTitle(title)
                     .setArtist(artist)
                     .setAlbumTitle(album)
-                    .setArtworkUri(artworkUri)
+                    .setArtworkUri(coverUriFor(this))
                     .build()
             )
             .build()
