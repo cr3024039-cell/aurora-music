@@ -35,8 +35,6 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +65,7 @@ fun PlayerScreen(
     val p = LocalAuroraPalette.current
     val song = vm.currentSong
     var dragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableFloatStateOf(0f) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
     val coverShape = RoundedCornerShape(24.dp)
 
     Column(
@@ -78,7 +76,9 @@ fun PlayerScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
@@ -110,7 +110,8 @@ fun PlayerScreen(
                 .fillMaxWidth(0.9f)
                 .aspectRatio(1f)
                 .neonBorder(coverShape, 2.dp),
-            corner = 24.dp
+            corner = 24.dp,
+            iconSize = 96.dp
         )
 
         Spacer(Modifier.height(20.dp))
@@ -139,29 +140,27 @@ fun PlayerScreen(
         Spacer(Modifier.height(12.dp))
 
         val duration = vm.durationMs.coerceAtLeast(1L).toFloat()
-        val shown = if (dragging) dragValue else vm.positionMs.toFloat().coerceIn(0f, duration)
-        Slider(
-            value = shown,
-            onValueChange = {
+        val fraction = if (dragging) dragFraction else vm.positionMs.toFloat() / duration
+        SeekBar(
+            fraction = fraction,
+            onChange = {
                 dragging = true
-                dragValue = it
+                dragFraction = it
             },
-            onValueChangeFinished = {
-                vm.seekTo(dragValue.toLong())
+            onFinished = {
+                vm.seekTo((dragFraction * duration).toLong())
                 dragging = false
-            },
-            valueRange = 0f..duration,
-            colors = SliderDefaults.colors(
-                thumbColor = p.primary,
-                activeTrackColor = p.primary,
-                inactiveTrackColor = p.onBackground.copy(alpha = 0.2f)
-            )
+            }
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(formatTime(shown.toLong()), color = p.onBackground, fontSize = 13.sp)
+            Text(
+                formatTime((fraction.coerceIn(0f, 1f) * duration).toLong()),
+                color = p.onBackground,
+                fontSize = 13.sp
+            )
             Text(formatTime(vm.durationMs), color = p.onBackground, fontSize = 13.sp)
         }
 
