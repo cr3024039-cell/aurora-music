@@ -2,10 +2,13 @@ package com.aurora.music.ui
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,15 +44,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -105,7 +114,11 @@ private suspend fun loadBackground(context: Context): ImageBitmap? =
     }
 
 @Composable
-fun AuroraBackground(backgroundVersion: Long, content: @Composable BoxScope.() -> Unit) {
+fun AuroraBackground(
+    backgroundVersion: Long,
+    dim: Float,
+    content: @Composable BoxScope.() -> Unit
+) {
     val p = LocalAuroraPalette.current
     val context = LocalContext.current
     val image by produceState<ImageBitmap?>(null, backgroundVersion) {
@@ -131,12 +144,85 @@ fun AuroraBackground(backgroundVersion: Long, content: @Composable BoxScope.() -
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.85f))
+                            listOf(
+                                Color.Black.copy(alpha = (dim * 0.55f).coerceIn(0f, 1f)),
+                                Color.Black.copy(alpha = (dim + 0.2f).coerceIn(0f, 0.97f))
+                            )
                         )
                     )
             )
         }
         content()
+    }
+}
+
+@Composable
+fun SeekBar(
+    fraction: Float,
+    onChange: (Float) -> Unit,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalAuroraPalette.current
+    val latestOnChange by rememberUpdatedState(onChange)
+    val latestOnFinished by rememberUpdatedState(onFinished)
+    val value = fraction.coerceIn(0f, 1f)
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    latestOnChange((offset.x / size.width).coerceIn(0f, 1f))
+                    latestOnFinished()
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        latestOnChange((offset.x / size.width).coerceIn(0f, 1f))
+                    },
+                    onDragEnd = { latestOnFinished() },
+                    onDragCancel = { latestOnFinished() },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        latestOnChange((change.position.x / size.width).coerceIn(0f, 1f))
+                    }
+                )
+            }
+    ) {
+        val centerY = size.height / 2f
+        val trackHeight = 4.dp.toPx()
+        val radius = 8.dp.toPx()
+        val x = (size.width * value).coerceIn(radius, size.width - radius)
+
+        drawRoundRect(
+            color = p.onBackground.copy(alpha = 0.2f),
+            topLeft = Offset(0f, centerY - trackHeight / 2f),
+            size = Size(size.width, trackHeight),
+            cornerRadius = CornerRadius(trackHeight / 2f)
+        )
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(p.primary, p.secondary),
+                startX = 0f,
+                endX = size.width
+            ),
+            topLeft = Offset(0f, centerY - trackHeight / 2f),
+            size = Size(size.width * value, trackHeight),
+            cornerRadius = CornerRadius(trackHeight / 2f)
+        )
+        drawCircle(
+            color = p.primary.copy(alpha = 0.35f),
+            radius = radius * 1.6f,
+            center = Offset(x, centerY)
+        )
+        drawCircle(
+            color = p.primary,
+            radius = radius,
+            center = Offset(x, centerY)
+        )
     }
 }
 
@@ -185,7 +271,7 @@ fun ScreenHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
