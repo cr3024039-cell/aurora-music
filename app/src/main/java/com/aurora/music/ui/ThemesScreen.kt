@@ -38,8 +38,17 @@ import com.aurora.music.ui.theme.AuroraPalette
 import com.aurora.music.ui.theme.AuroraPalettes
 import com.aurora.music.ui.theme.LocalAuroraPalette
 
+private const val DIM_MIN = 0.2f
+private const val DIM_RANGE = 0.7f
+
 @Composable
-fun ThemesScreen(vm: PlayerViewModel, onBack: () -> Unit) {
+fun ThemesScreen(
+    vm: PlayerViewModel,
+    dim: Float,
+    onDimChange: (Float) -> Unit,
+    onDimSaved: () -> Unit,
+    onBack: () -> Unit
+) {
     val p = LocalAuroraPalette.current
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -88,7 +97,7 @@ fun ThemesScreen(vm: PlayerViewModel, onBack: () -> Unit) {
             )
             Text(
                 text = "Elige una imagen de tu galería (por ejemplo, de anime) para usarla de fondo en toda la app.",
-                color = p.onBackground.copy(alpha = 0.7f),
+                color = p.onBackground.copy(alpha = 0.8f),
                 fontSize = 13.sp
             )
             Button(
@@ -101,6 +110,7 @@ fun ThemesScreen(vm: PlayerViewModel, onBack: () -> Unit) {
             ) {
                 Text("Elegir imagen")
             }
+
             if (vm.backgroundVersion != 0L) {
                 OutlinedButton(
                     onClick = { vm.clearBackground() },
@@ -108,6 +118,28 @@ fun ThemesScreen(vm: PlayerViewModel, onBack: () -> Unit) {
                 ) {
                     Text("Quitar fondo")
                 }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Oscurecer fondo",
+                        color = p.onBackground,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${(dim * 100).toInt()}%",
+                        color = p.onBackground.copy(alpha = 0.8f)
+                    )
+                }
+                SeekBar(
+                    fraction = (dim - DIM_MIN) / DIM_RANGE,
+                    onChange = { onDimChange(DIM_MIN + it * DIM_RANGE) },
+                    onFinished = onDimSaved
+                )
             }
         }
     }
