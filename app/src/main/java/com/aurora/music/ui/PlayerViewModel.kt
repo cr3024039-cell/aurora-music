@@ -15,20 +15,37 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.aurora.music.data.AuroraStore
+import com.aurora.music.data.LastPlayback
 import com.aurora.music.data.MusicRepository
+import com.aurora.music.data.Playlist
 import com.aurora.music.data.Song
 import com.aurora.music.playback.PlaybackService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.UUID
+
+const val SOURCE_LIBRARY = "library"
+
+fun playlistSource(id: String) = "playlist:$id"
 
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = MusicRepository(application)
+    private val store = AuroraStore(application)
     private var controller: MediaController? = null
     private var queueSignature = 0
+    private var queueSource = SOURCE_LIBRARY
     private var cleared = false
 
+    private var restored = false
+    private var lastLoaded = false
+    private var playlistsLoaded = false
+    private var lastPlayback: LastPlayback? = null
+
     var songs by mutableStateOf<List<Song>>(emptyList())
+        private set
+    var playlists by mutableStateOf<List<Playlist>>(emptyList())
         private set
     var isLoading by mutableStateOf(false)
         private set
@@ -48,10 +65,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             playing = isPlaying
+            if (!isPlaying) saveProgress()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             updateCurrentSong()
+            saveProgress()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -79,6 +98,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     repeatMode = c.repeatMode
                     playing = c.isPlaying
                     updateCurrentSong()
+                    restoreIfReady()
                 }
             } catch (e: Exception) {
                 // Si falla la conexión, la app sigue mostrando la biblioteca.
@@ -86,12 +106,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }, ContextCompat.getMainExecutor(app))
 
         viewModelScope.launch {
+            lastPlayback = store.loadLastPlayback()
+            lastLoaded = true
+            restoreIfReady()
+        }
+
+        viewModelScope.launch {
+            store.playlists.collect {
+                playlists = it
+                playlistsLoaded = true
+                restoreIfReady()
+            }
+        }
+
+        viewModelScope.launch {
+            var ticks = 0
             while (true) {
                 controller?.let { c ->
                     positionMs = c.currentPosition.coerceAtLeast(0L)
                     val d = c.duration
                     durationMs = if (d > 0) d else (currentSong?.durationMs ?: 0L)
                 }
+                ticks++
+                if (ticks % 10 == 0 && playing) saveProgress()
                 delay(500)
             }
         }
@@ -104,23 +141,35 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             songs = repository.loadSongs()
             isLoading = false
             updateCurrentSong()
+            restoreIfReady()
         }
     }
 
-    fun playSong(song: Song) {
+    fun songsOf(playlist: Playlist): List<Song> {
+        val byId = songs.associateBy { it.id }
+        return playlist.songIds.mapNotNull { byId[it] }
+    }
+
+    fun playSong(
+        song: Song,
+        queue: List<Song> = songs,
+        source: String = SOURCE_LIBRARY
+    ) {
         val c = controller ?: return
-        val index = songs.indexOfFirst { it.id == song.id }
+        val index = queue.indexOfFirst { it.id == song.id }
         if (index < 0) return
-        val signature = songs.map { it.id }.hashCode()
-        if (signature != queueSignature || c.mediaItemCount != songs.size) {
-            c.setMediaItems(songs.map { it.toMediaItem() }, index, 0L)
+        val signature = signatureOf(source, queue)
+        if (signature != queueSignature || c.mediaItemCount != queue.size) {
+            c.setMediaItems(queue.map { it.toMediaItem() }, index, 0L)
             queueSignature = signature
         } else {
             c.seekTo(index, 0L)
         }
+        queueSource = source
         c.prepare()
         c.play()
         currentSong = song
+        saveProgress()
     }
 
     fun togglePlayPause() {
@@ -151,6 +200,91 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                 else -> Player.REPEAT_MODE_OFF
             }
+        }
+    }
+
+    // ---------- Listas de reproducción ----------
+
+    fun createPlaylist(name: String, firstSong: Song? = null) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val playlist = Playlist(
+            id = UUID.randomUUID().toString(),
+            name = clean,
+            songIds = listOfNotNull(firstSong?.id)
+        )
+        updatePlaylists(playlists + playlist)
+    }
+
+    fun addToPlaylist(playlistId: String, song: Song) {
+        updatePlaylists(
+            playlists.map {
+                if (it.id == playlistId && song.id !in it.songIds) {
+                    it.copy(songIds = it.songIds + song.id)
+                } else {
+                    it
+                }
+            }
+        )
+    }
+
+    fun removeFromPlaylist(playlistId: String, songId: Long) {
+        updatePlaylists(
+            playlists.map {
+                if (it.id == playlistId) it.copy(songIds = it.songIds - songId) else it
+            }
+        )
+    }
+
+    fun deletePlaylist(playlistId: String) {
+        updatePlaylists(playlists.filter { it.id != playlistId })
+    }
+
+    private fun updatePlaylists(newList: List<Playlist>) {
+        playlists = newList
+        viewModelScope.launch { store.savePlaylists(newList) }
+    }
+
+    // ---------- Internos ----------
+
+    private fun signatureOf(source: String, queue: List<Song>): Int =
+        source.hashCode() * 31 + queue.map { it.id }.hashCode()
+
+    private fun queueFor(source: String): List<Song> {
+        if (source.startsWith("playlist:")) {
+            val id = source.removePrefix("playlist:")
+            val playlist = playlists.firstOrNull { it.id == id } ?: return songs
+            return songsOf(playlist)
+        }
+        return songs
+    }
+
+    private fun restoreIfReady() {
+        val c = controller ?: return
+        if (restored || !lastLoaded || !playlistsLoaded || songs.isEmpty()) return
+        restored = true
+        val last = lastPlayback ?: return
+        if (c.mediaItemCount > 0) {
+            queueSource = last.source
+            return
+        }
+        val queue = queueFor(last.source)
+        val index = queue.indexOfFirst { it.id == last.songId }
+        if (index < 0) return
+        c.setMediaItems(queue.map { it.toMediaItem() }, index, last.positionMs)
+        c.prepare()
+        queueSource = last.source
+        queueSignature = signatureOf(last.source, queue)
+        currentSong = songs.firstOrNull { it.id == last.songId }
+        positionMs = last.positionMs
+    }
+
+    private fun saveProgress() {
+        val song = currentSong ?: return
+        val position = controller?.currentPosition ?: return
+        val source = queueSource
+        viewModelScope.launch {
+            store.saveLastPlayback(song.id, position.coerceAtLeast(0L), source)
         }
     }
 
