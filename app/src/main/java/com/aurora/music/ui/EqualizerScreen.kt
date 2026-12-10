@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -31,7 +32,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -191,6 +191,63 @@ fun EqualizerScreen(vm: PlayerViewModel, onBack: () -> Unit) {
             ) {
                 ToneSlider("Graves", audio.bassTone) { vm.setBassTone(it) }
                 ToneSlider("Agudos", audio.trebleTone) { vm.setTrebleTone(it) }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(p.surface.copy(alpha = 0.9f))
+                    .neonBorder(cardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Equalizer,
+                        contentDescription = null,
+                        tint = p.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Mejora de sonido",
+                            color = p.onBackground,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Realza graves y brillo. Ayuda con archivos de baja calidad, pero no recupera el detalle perdido.",
+                            color = p.onBackground.copy(alpha = 0.75f),
+                            fontSize = 12.sp
+                        )
+                    }
+                    Switch(
+                        checked = audio.enhance,
+                        onCheckedChange = { vm.setEnhance(it) }
+                    )
+                }
+                if (audio.enhance) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Intensidad",
+                            color = p.onBackground,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${(audio.enhanceLevel * 100).toInt()}%",
+                            color = p.onBackground.copy(alpha = 0.85f)
+                        )
+                    }
+                    SeekBar(
+                        fraction = audio.enhanceLevel,
+                        onChange = { vm.setEnhanceLevel(it) },
+                        onFinished = {}
+                    )
+                }
             }
 
             Column(
