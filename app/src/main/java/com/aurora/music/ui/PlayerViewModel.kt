@@ -16,8 +16,11 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.aurora.music.data.AudioSettings
 import com.aurora.music.data.AuroraStore
 import com.aurora.music.data.BACKGROUND_FILE
+import com.aurora.music.data.EqPreset
+import com.aurora.music.data.EqPresets
 import com.aurora.music.data.LastPlayback
 import com.aurora.music.data.MusicRepository
 import com.aurora.music.data.Playlist
@@ -26,7 +29,9 @@ import com.aurora.music.playback.PlaybackService
 import com.aurora.music.ui.theme.AuroraPalette
 import com.aurora.music.ui.theme.paletteById
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,6 +57,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var playlistsLoaded = false
     private var favoritesLoaded = false
     private var lastPlayback: LastPlayback? = null
+
+    private var pendingAudio: AudioSettings? = null
+    private var saveAudioJob: Job? = null
 
     var songs by mutableStateOf<List<Song>>(emptyList())
         private set
@@ -81,11 +89,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var backgroundVersion by mutableLongStateOf(0L)
         private set
 
+    var audio by mutableStateOf(AudioSettings())
+        private set
+    var customPresets by mutableStateOf<List<EqPreset>>(emptyList())
+        private set
+    var eqBandFreqs by mutableStateOf(listOf(60, 230, 910, 3600, 14000))
+        private set
+
     val palette: AuroraPalette
         get() = paletteById(themeId)
 
     val favoriteSongs: List<Song>
         get() = songs.filter { it.id in favorites }
+
+    val allPresets: List<EqPreset>
+        get() = EqPresets.builtIn + customPresets
+
+    val bandLevels: List<Float>
+        get() = EqPresets.resample(audio.levels, eqBandFreqs.size)
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -161,6 +182,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             store.backgroundVersion.collect { backgroundVersion = it }
+        }
+
+        viewModelScope.launch {
+            audio = store.audioSettings.first()
+            customPresets = store.customPresets.first()
+        }
+
+        viewModelScope.launch {
+            store.eqBandFreqs.collect { freqs ->
+                if (freqs.isNotEmpty()) eqBandFreqs = freqs
+            }
         }
 
         viewModelScope.launch {
@@ -336,6 +368,93 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 File(getApplication<Application>().filesDir, BACKGROUND_FILE).delete()
             }
             store.setBackgroundVersion(0L)
+        }
+    }
+
+    // ---------- Audio ----------
+
+    fun setEqEnabled(enabled: Boolean) {
+        updateAudio(audio.copy(eqEnabled = enabled))
+    }
+
+    fun setBandLevel(index: Int, db: Float) {
+        val levels = bandLevels.toMutableList()
+        if (index !in levels.indices) return
+        levels[index] = db
+        updateAudio(audio.copy(levels = levels, presetId = "custom"))
+    }
+
+    fun setBassTone(db: Float) {
+        updateAudio(audio.copy(bassTone = db, presetId = "custom"))
+    }
+
+    fun setTrebleTone(db: Float) {
+        updateAudio(audio.copy(trebleTone = db, presetId = "custom"))
+    }
+
+    fun setBassBoost(enabled: Boolean) {
+        updateAudio(audio.copy(bassBoost = enabled))
+    }
+
+    fun setVirtualizer(enabled: Boolean) {
+        updateAudio(audio.copy(virtualizer = enabled))
+    }
+
+    fun setLoudness(enabled: Boolean) {
+        updateAudio(audio.copy(loudness = enabled))
+    }
+
+    fun applyPreset(preset: EqPreset) {
+        updateAudio(
+            audio.copy(
+                eqEnabled = true,
+                presetId = preset.id,
+                levels = preset.levels,
+                bassTone = preset.bassTone,
+                trebleTone = preset.trebleTone
+            )
+        )
+    }
+
+    fun resetEq() {
+        applyPreset(EqPresets.builtIn.first())
+    }
+
+    fun saveCustomPreset(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val preset = EqPreset(
+            id = "custom_" + UUID.randomUUID().toString(),
+            name = clean,
+            levels = bandLevels,
+            bassTone = audio.bassTone,
+            trebleTone = audio.trebleTone,
+            builtIn = false
+        )
+        val updated = customPresets + preset
+        customPresets = updated
+        viewModelScope.launch { store.saveCustomPresets(updated) }
+        updateAudio(audio.copy(presetId = preset.id))
+    }
+
+    fun deleteCustomPreset(id: String) {
+        val updated = customPresets.filter { it.id != id }
+        customPresets = updated
+        viewModelScope.launch { store.saveCustomPresets(updated) }
+        if (audio.presetId == id) updateAudio(audio.copy(presetId = "custom"))
+    }
+
+    private fun updateAudio(new: AudioSettings) {
+        audio = new
+        pendingAudio = new
+        if (saveAudioJob?.isActive == true) return
+        saveAudioJob = viewModelScope.launch {
+            while (true) {
+                delay(150)
+                val toSave = pendingAudio ?: break
+                pendingAudio = null
+                store.saveAudioSettings(toSave)
+            }
         }
     }
 
