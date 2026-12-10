@@ -6,39 +6,52 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.aurora.music.ui.navigation.Screen
+import com.aurora.music.ui.theme.AuroraTheme
 
 @Composable
 fun AuroraApp(vm: PlayerViewModel = viewModel()) {
+    AuroraTheme(palette = vm.palette) {
+        if (vm.settingsLoaded) {
+            AuroraContent(vm)
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuroraContent(vm: PlayerViewModel) {
     val navController = rememberNavController()
     val context = LocalContext.current
 
@@ -76,95 +89,87 @@ fun AuroraApp(vm: PlayerViewModel = viewModel()) {
         if (hasPermission) vm.loadSongs()
     }
 
-    val realScreens = setOf(Screen.Home, Screen.Library, Screen.Player, Screen.Playlists)
-    val openPlayer: () -> Unit = { navController.navigate(Screen.Player.route) }
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val route = backStackEntry?.destination?.route
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground
-    ) {
-        NavHost(navController = navController, startDestination = Screen.Home.route) {
-            composable(Screen.Home.route) {
-                HomeScreen(onOpen = { navController.navigate(it.route) })
-            }
-            composable(Screen.Library.route) {
-                LibraryScreen(
-                    vm = vm,
-                    hasPermission = hasPermission,
-                    onRequestPermission = requestPermission,
-                    onOpenPlayer = openPlayer,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-            composable(Screen.Player.route) {
-                PlayerScreen(vm = vm, onBack = { navController.popBackStack() })
-            }
-            composable(Screen.Playlists.route) {
-                PlaylistsScreen(
-                    vm = vm,
-                    onOpenPlayer = openPlayer,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-            Screen.entries.filter { it !in realScreens }.forEach { screen ->
-                composable(screen.route) {
-                    PlaceholderScreen(
-                        title = screen.title,
-                        onBack = { navController.popBackStack() }
+    val tabRoutes = remember {
+        listOf(
+            Screen.Home,
+            Screen.Library,
+            Screen.AuroraAi,
+            Screen.Visualizer,
+            Screen.Settings
+        ).map { it.route }
+    }
+
+    val goTab: (Screen) -> Unit = { screen ->
+        navController.navigate(screen.route) {
+            popUpTo(Screen.Home.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val open: (Screen) -> Unit = { screen ->
+        if (screen.route in tabRoutes) {
+            goTab(screen)
+        } else {
+            navController.navigate(screen.route) { launchSingleTop = true }
+        }
+    }
+    val back: () -> Unit = { navController.popBackStack() }
+
+    AuroraBackground(vm.backgroundVersion) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .systemBarsPadding()
+            ) {
+                NavHost(
+                    navController = navController,
+                    startDestination = Screen.Home.route,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    composable(Screen.Home.route) { HomeScreen(vm, open) }
+                    composable(Screen.Library.route) {
+                        LibraryScreen(vm, hasPermission, requestPermission)
+                    }
+                    composable(Screen.Player.route) { PlayerScreen(vm, back, open) }
+                    composable(Screen.Playlists.route) { PlaylistsScreen(vm, back) }
+                    composable(Screen.Themes.route) { ThemesScreen(vm, back) }
+                    composable(Screen.Settings.route) { SettingsScreen(open) }
+                    composable(Screen.Equalizer.route) {
+                        PlaceholderScreen("Ecualizador", Icons.Filled.Equalizer, back)
+                    }
+                    composable(Screen.Visualizer.route) {
+                        PlaceholderScreen("Visualizador", Icons.Filled.GraphicEq)
+                    }
+                    composable(Screen.Lyrics.route) {
+                        PlaceholderScreen("Letras", Icons.Filled.MusicNote, back)
+                    }
+                    composable(Screen.AuroraAi.route) {
+                        PlaceholderScreen("Aurora AI", Icons.Filled.AutoAwesome)
+                    }
+                }
+
+                val song = vm.currentSong
+                if (song != null && route != Screen.Player.route) {
+                    MiniPlayer(
+                        song = song,
+                        playing = vm.playing,
+                        onPrevious = vm::previous,
+                        onToggle = vm::togglePlayPause,
+                        onClick = { open(Screen.Player) }
                     )
+                }
+                if (route in tabRoutes) {
+                    AuroraBottomBar(currentRoute = route, onSelect = goTab)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun HomeScreen(onOpen: (Screen) -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = "AURORA MUSIC",
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.headlineLarge
-        )
-        Screen.entries.filter { it != Screen.Home }.forEach { screen ->
-            Button(
-                onClick = { onOpen(screen) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(screen.title)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String, onBack: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = title,
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.headlineMedium
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(text = "Próximamente")
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = onBack) { Text("Volver") }
     }
 }
