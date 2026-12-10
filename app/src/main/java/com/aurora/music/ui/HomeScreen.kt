@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aurora.music.data.Song
 import com.aurora.music.ui.navigation.Screen
 import com.aurora.music.ui.theme.LocalAuroraPalette
 
@@ -59,7 +60,10 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 Icons.Filled.MusicNote,
                 contentDescription = null,
@@ -155,14 +159,20 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
         SectionHeader("Listas de reproducción", "Ver todo") { onOpen(Screen.Playlists) }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                PlaylistCard("Favoritas", "${vm.favorites.size} canciones", Icons.Filled.Favorite) {
-                    onOpen(Screen.Playlists)
-                }
+                PlaylistCard(
+                    name = "Favoritas",
+                    subtitle = "${vm.favorites.size} canciones",
+                    icon = Icons.Filled.Favorite,
+                    cover = vm.favoriteSongs.firstOrNull()
+                ) { onOpen(Screen.Playlists) }
             }
             items(vm.playlists, key = { it.id }) { playlist ->
-                PlaylistCard(playlist.name, "${playlist.songIds.size} canciones", Icons.Filled.LibraryMusic) {
-                    onOpen(Screen.Playlists)
-                }
+                PlaylistCard(
+                    name = playlist.name,
+                    subtitle = "${playlist.songIds.size} canciones",
+                    icon = Icons.Filled.LibraryMusic,
+                    cover = vm.songsOf(playlist).firstOrNull()
+                ) { onOpen(Screen.Playlists) }
             }
         }
     }
@@ -230,11 +240,15 @@ private fun PlaylistCard(
     name: String,
     subtitle: String,
     icon: ImageVector,
+    cover: Song?,
     onClick: () -> Unit
 ) {
     val p = LocalAuroraPalette.current
     val shape = RoundedCornerShape(16.dp)
-    Column(modifier = Modifier.width(120.dp).clickable(onClick = onClick)) {
+    Column(modifier = Modifier
+        .width(120.dp)
+        .clickable(onClick = onClick)
+    ) {
         Box(
             modifier = Modifier
                 .size(120.dp)
@@ -247,7 +261,11 @@ private fun PlaylistCard(
                 .neonBorder(shape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = p.onBackground, modifier = Modifier.size(40.dp))
+            if (cover != null) {
+                SongCover(cover, 300, Modifier.matchParentSize(), corner = 16.dp)
+            } else {
+                Icon(icon, contentDescription = null, tint = p.onBackground, modifier = Modifier.size(40.dp))
+            }
         }
         Spacer(Modifier.size(6.dp))
         Text(
