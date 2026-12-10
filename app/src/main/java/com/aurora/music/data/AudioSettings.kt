@@ -11,7 +11,9 @@ data class AudioSettings(
     val trebleTone: Float = 0f,
     val bassBoost: Boolean = false,
     val virtualizer: Boolean = false,
-    val loudness: Boolean = false
+    val loudness: Boolean = false,
+    val enhance: Boolean = false,
+    val enhanceLevel: Float = 0.5f
 )
 
 data class EqPreset(
@@ -67,6 +69,8 @@ object AudioJson {
             .put("bassBoost", s.bassBoost)
             .put("virtualizer", s.virtualizer)
             .put("loudness", s.loudness)
+            .put("enhance", s.enhance)
+            .put("enhanceLevel", s.enhanceLevel.toDouble())
             .toString()
     }
 
@@ -83,7 +87,9 @@ object AudioJson {
                 trebleTone = o.optDouble("treble", 0.0).toFloat(),
                 bassBoost = o.optBoolean("bassBoost", false),
                 virtualizer = o.optBoolean("virtualizer", false),
-                loudness = o.optBoolean("loudness", false)
+                loudness = o.optBoolean("loudness", false),
+                enhance = o.optBoolean("enhance", false),
+                enhanceLevel = o.optDouble("enhanceLevel", 0.5).toFloat()
             )
         } catch (e: Exception) {
             AudioSettings()
