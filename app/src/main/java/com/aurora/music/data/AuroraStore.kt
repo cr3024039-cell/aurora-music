@@ -34,6 +34,9 @@ class AuroraStore(private val context: Context) {
     private val backgroundKey = longPreferencesKey("background_version")
     private val favoritesKey = stringSetPreferencesKey("favorite_ids")
     private val dimKey = floatPreferencesKey("background_dim")
+    private val audioKey = stringPreferencesKey("audio_json")
+    private val presetsKey = stringPreferencesKey("eq_custom_presets")
+    private val eqBandsKey = stringPreferencesKey("eq_band_freqs")
 
     val playlists: Flow<List<Playlist>> =
         context.auroraDataStore.data.map { PlaylistJson.decode(it[playlistsKey]) }
@@ -50,6 +53,19 @@ class AuroraStore(private val context: Context) {
     val favorites: Flow<Set<Long>> =
         context.auroraDataStore.data.map { prefs ->
             (prefs[favoritesKey] ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet()
+        }
+
+    val audioSettings: Flow<AudioSettings> =
+        context.auroraDataStore.data.map { AudioJson.decode(it[audioKey]) }
+
+    val customPresets: Flow<List<EqPreset>> =
+        context.auroraDataStore.data.map { AudioJson.decodePresets(it[presetsKey]) }
+
+    val eqBandFreqs: Flow<List<Int>> =
+        context.auroraDataStore.data.map { prefs ->
+            (prefs[eqBandsKey] ?: "")
+                .split(",")
+                .mapNotNull { it.trim().toIntOrNull() }
         }
 
     suspend fun savePlaylists(list: List<Playlist>) {
@@ -72,6 +88,18 @@ class AuroraStore(private val context: Context) {
         context.auroraDataStore.edit { prefs ->
             prefs[favoritesKey] = ids.map { it.toString() }.toSet()
         }
+    }
+
+    suspend fun saveAudioSettings(settings: AudioSettings) {
+        context.auroraDataStore.edit { it[audioKey] = AudioJson.encode(settings) }
+    }
+
+    suspend fun saveCustomPresets(list: List<EqPreset>) {
+        context.auroraDataStore.edit { it[presetsKey] = AudioJson.encodePresets(list) }
+    }
+
+    suspend fun setEqBands(freqsHz: List<Int>) {
+        context.auroraDataStore.edit { it[eqBandsKey] = freqsHz.joinToString(",") }
     }
 
     suspend fun saveLastPlayback(songId: Long, positionMs: Long, source: String) {
