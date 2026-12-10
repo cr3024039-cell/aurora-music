@@ -9,5 +9,6 @@ enum class Screen(val route: String, val title: String) {
     Lyrics("lyrics", "Letras"),
     AuroraAi("aurora_ai", "Aurora AI"),
     Playlists("playlists", "Listas de reproducción"),
-    Settings("settings", "Ajustes")
+    Settings("settings", "Ajustes"),
+    Themes("themes", "Temas")
 }
