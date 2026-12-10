@@ -39,6 +39,8 @@ class AuroraStore(private val context: Context) {
     private val eqBandsKey = stringPreferencesKey("eq_band_freqs")
     private val textStylesKey = stringPreferencesKey("text_styles_json")
     private val cardImagesKey = stringPreferencesKey("card_images_json")
+    private val songCoversKey = stringPreferencesKey("song_covers_json")
+    private val defaultCoverKey = longPreferencesKey("default_cover_version")
 
     val playlists: Flow<List<Playlist>> =
         context.auroraDataStore.data.map { PlaylistJson.decode(it[playlistsKey]) }
@@ -75,6 +77,12 @@ class AuroraStore(private val context: Context) {
 
     val cardImages: Flow<Map<String, Long>> =
         context.auroraDataStore.data.map { StyleJson.decodeCardImages(it[cardImagesKey]) }
+
+    val songCovers: Flow<Map<String, Long>> =
+        context.auroraDataStore.data.map { StyleJson.decodeCardImages(it[songCoversKey]) }
+
+    val defaultCoverVersion: Flow<Long> =
+        context.auroraDataStore.data.map { it[defaultCoverKey] ?: 0L }
 
     suspend fun savePlaylists(list: List<Playlist>) {
         context.auroraDataStore.edit { it[playlistsKey] = PlaylistJson.encode(list) }
@@ -116,6 +124,14 @@ class AuroraStore(private val context: Context) {
 
     suspend fun saveCardImages(map: Map<String, Long>) {
         context.auroraDataStore.edit { it[cardImagesKey] = StyleJson.encodeCardImages(map) }
+    }
+
+    suspend fun saveSongCovers(map: Map<String, Long>) {
+        context.auroraDataStore.edit { it[songCoversKey] = StyleJson.encodeCardImages(map) }
+    }
+
+    suspend fun setDefaultCoverVersion(version: Long) {
+        context.auroraDataStore.edit { it[defaultCoverKey] = version }
     }
 
     suspend fun saveLastPlayback(songId: Long, positionMs: Long, source: String) {
