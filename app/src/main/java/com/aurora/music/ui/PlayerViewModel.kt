@@ -25,6 +25,8 @@ import com.aurora.music.data.LastPlayback
 import com.aurora.music.data.MusicRepository
 import com.aurora.music.data.Playlist
 import com.aurora.music.data.Song
+import com.aurora.music.data.TextStyleSetting
+import com.aurora.music.data.cardImageFile
 import com.aurora.music.playback.PlaybackService
 import com.aurora.music.ui.theme.AuroraPalette
 import com.aurora.music.ui.theme.paletteById
@@ -40,6 +42,7 @@ import java.util.UUID
 const val SOURCE_LIBRARY = "library"
 const val SOURCE_FAVORITES = "favorites"
 const val FAVORITES_ID = "favorites"
+const val SCOPE_ALL = "all"
 
 fun playlistSource(id: String) = "playlist:$id"
 
@@ -94,6 +97,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var customPresets by mutableStateOf<List<EqPreset>>(emptyList())
         private set
     var eqBandFreqs by mutableStateOf(listOf(60, 230, 910, 3600, 14000))
+        private set
+
+    var textStyles by mutableStateOf<Map<String, TextStyleSetting>>(emptyMap())
+        private set
+    var cardImages by mutableStateOf<Map<String, Long>>(emptyMap())
         private set
 
     val palette: AuroraPalette
@@ -174,6 +182,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         viewModelScope.launch {
+            textStyles = store.textStyles.first()
+            cardImages = store.cardImages.first()
             store.themeId.collect {
                 themeId = it ?: "aurora"
                 settingsLoaded = true
@@ -368,6 +378,73 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 File(getApplication<Application>().filesDir, BACKGROUND_FILE).delete()
             }
             store.setBackgroundVersion(0L)
+        }
+    }
+
+    // ---------- Estilo del texto ----------
+
+    fun styleFor(scope: String): TextStyleSetting =
+        textStyles[scope] ?: textStyles[SCOPE_ALL] ?: TextStyleSetting()
+
+    fun setTextStyle(scope: String, setting: TextStyleSetting) {
+        textStyles = textStyles + (scope to setting)
+    }
+
+    fun saveTextStyles() {
+        val snapshot = textStyles
+        viewModelScope.launch { store.saveTextStyles(snapshot) }
+    }
+
+    fun resetTextStyle(scope: String) {
+        textStyles = textStyles - scope
+        saveTextStyles()
+    }
+
+    // ---------- Imágenes de tarjetas ----------
+
+    fun setCardImage(key: String, uri: Uri) {
+        viewModelScope.launch {
+            val copied = withContext(Dispatchers.IO) {
+                try {
+                    val app = getApplication<Application>()
+                    app.contentResolver.openInputStream(uri)?.use { input ->
+                        cardImageFile(app.filesDir, key).outputStream().use { out ->
+                            input.copyTo(out)
+                        }
+                        true
+                    } ?: false
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            if (copied) {
+                val updated = cardImages + (key to System.currentTimeMillis())
+                cardImages = updated
+                store.saveCardImages(updated)
+            }
+        }
+    }
+
+    fun clearCardImage(key: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                cardImageFile(getApplication<Application>().filesDir, key).delete()
+            }
+            val updated = cardImages - key
+            cardImages = updated
+            store.saveCardImages(updated)
+        }
+    }
+
+    fun clearAllCardImages() {
+        val keys = cardImages.keys.toList()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val dir = getApplication<Application>().filesDir
+                keys.forEach { cardImageFile(dir, it).delete() }
+            }
+            cardImages = emptyMap()
+            store.saveCardImages(emptyMap())
         }
     }
 
