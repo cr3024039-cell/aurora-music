@@ -1,7 +1,6 @@
 package com.aurora.music.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.clickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,61 +79,70 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(searchShape)
-                .background(p.surface.copy(alpha = 0.9f))
-                .neonBorder(searchShape)
-                .clickable { onOpen(Screen.Library) }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+        AuroraCard(
+            vm = vm,
+            key = "home_search",
+            shape = searchShape,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { onOpen(Screen.Library) }
         ) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = p.onBackground)
-            Spacer(Modifier.width(12.dp))
-            Text("Buscar música…", color = p.onBackground.copy(alpha = 0.6f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = p.onBackground)
+                Spacer(Modifier.width(12.dp))
+                Text("Buscar música…", color = p.onBackground.copy(alpha = 0.7f))
+            }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(cardShape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(p.primary.copy(alpha = 0.55f), p.secondary.copy(alpha = 0.55f))
-                    )
-                )
-                .clickable { vm.playShuffled() }
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
+        AuroraCard(
+            vm = vm,
+            key = "home_recommended",
+            shape = cardShape,
+            modifier = Modifier.fillMaxWidth(),
+            background = Brush.horizontalGradient(
+                listOf(p.primary.copy(alpha = 0.55f), p.secondary.copy(alpha = 0.55f))
+            ),
+            bordered = false,
+            onClick = { vm.playShuffled() }
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Recomendado para ti",
-                    color = p.onBackground,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Reproducción aleatoria de tu música",
-                    color = p.onBackground.copy(alpha = 0.85f),
-                    fontSize = 13.sp
-                )
-            }
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(p.background.copy(alpha = 0.6f))
-                    .neonBorder(CircleShape, 2.dp),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = "Reproducir",
-                    tint = p.onBackground,
-                    modifier = Modifier.size(30.dp)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Recomendado para ti",
+                        color = p.onBackground,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Reproducción aleatoria de tu música",
+                        color = p.onBackground.copy(alpha = 0.85f),
+                        fontSize = 13.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(p.background.copy(alpha = 0.6f))
+                        .neonBorder(CircleShape, 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = "Reproducir",
+                        tint = p.onBackground,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
             }
         }
 
@@ -142,24 +151,30 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CollectionTile(Icons.Filled.MusicNote, "Canciones", vm.songs.size.toString(), Modifier.weight(1f)) {
-                onOpen(Screen.Library)
-            }
-            CollectionTile(Icons.Filled.Album, "Álbumes", albums.toString(), Modifier.weight(1f)) {
-                onOpen(Screen.Library)
-            }
-            CollectionTile(Icons.Filled.Person, "Artistas", artists.toString(), Modifier.weight(1f)) {
-                onOpen(Screen.Library)
-            }
-            CollectionTile(Icons.Filled.LibraryMusic, "Listas", vm.playlists.size.toString(), Modifier.weight(1f)) {
-                onOpen(Screen.Playlists)
-            }
+            CollectionTile(
+                vm, "home_songs", Icons.Filled.MusicNote, "Canciones",
+                vm.songs.size.toString(), Modifier.weight(1f)
+            ) { onOpen(Screen.Library) }
+            CollectionTile(
+                vm, "home_albums", Icons.Filled.Album, "Álbumes",
+                albums.toString(), Modifier.weight(1f)
+            ) { onOpen(Screen.Library) }
+            CollectionTile(
+                vm, "home_artists", Icons.Filled.Person, "Artistas",
+                artists.toString(), Modifier.weight(1f)
+            ) { onOpen(Screen.Library) }
+            CollectionTile(
+                vm, "home_lists", Icons.Filled.LibraryMusic, "Listas",
+                vm.playlists.size.toString(), Modifier.weight(1f)
+            ) { onOpen(Screen.Playlists) }
         }
 
         SectionHeader("Listas de reproducción", "Ver todo") { onOpen(Screen.Playlists) }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 PlaylistCard(
+                    vm = vm,
+                    key = "home_pl_favorites",
                     name = "Favoritas",
                     subtitle = "${vm.favorites.size} canciones",
                     icon = Icons.Filled.Favorite,
@@ -168,6 +183,8 @@ fun HomeScreen(vm: PlayerViewModel, onOpen: (Screen) -> Unit) {
             }
             items(vm.playlists, key = { it.id }) { playlist ->
                 PlaylistCard(
+                    vm = vm,
+                    key = "home_pl_${playlist.id}",
                     name = playlist.name,
                     subtitle = "${playlist.songIds.size} canciones",
                     icon = Icons.Filled.LibraryMusic,
@@ -205,6 +222,8 @@ private fun SectionHeader(title: String, action: String? = null, onAction: () ->
 
 @Composable
 private fun CollectionTile(
+    vm: PlayerViewModel,
+    key: String,
     icon: ImageVector,
     label: String,
     count: String,
@@ -212,31 +231,37 @@ private fun CollectionTile(
     onClick: () -> Unit
 ) {
     val p = LocalAuroraPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(p.surface.copy(alpha = 0.9f))
-            .neonBorder(shape)
-            .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    AuroraCard(
+        vm = vm,
+        key = key,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier,
+        onClick = onClick
     ) {
-        Icon(icon, contentDescription = null, tint = p.primary, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.size(6.dp))
-        Text(
-            text = label,
-            color = p.onBackground,
-            fontSize = 12.sp,
-            maxLines = 1,
-            textAlign = TextAlign.Center
-        )
-        Text(text = count, color = p.onBackground.copy(alpha = 0.6f), fontSize = 12.sp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(icon, contentDescription = null, tint = p.primary, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(
+                text = label,
+                color = p.onBackground,
+                fontSize = 12.sp,
+                maxLines = 1,
+                textAlign = TextAlign.Center
+            )
+            Text(text = count, color = p.onBackground.copy(alpha = 0.7f), fontSize = 12.sp)
+        }
     }
 }
 
 @Composable
 private fun PlaylistCard(
+    vm: PlayerViewModel,
+    key: String,
     name: String,
     subtitle: String,
     icon: ImageVector,
@@ -244,27 +269,34 @@ private fun PlaylistCard(
     onClick: () -> Unit
 ) {
     val p = LocalAuroraPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    Column(modifier = Modifier
-        .width(120.dp)
-        .clickable(onClick = onClick)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(120.dp)
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(p.primary.copy(alpha = 0.6f), p.secondary.copy(alpha = 0.4f), p.surface)
-                    )
-                )
-                .neonBorder(shape),
-            contentAlignment = Alignment.Center
+    val hasImage = (vm.cardImages[key] ?: 0L) != 0L
+    Column(modifier = Modifier.width(120.dp)) {
+        AuroraCard(
+            vm = vm,
+            key = key,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.size(120.dp),
+            background = Brush.linearGradient(
+                listOf(p.primary.copy(alpha = 0.6f), p.secondary.copy(alpha = 0.4f), p.surface)
+            ),
+            onClick = onClick
         ) {
-            if (cover != null) {
-                SongCover(cover, 300, Modifier.matchParentSize(), corner = 16.dp)
-            } else {
-                Icon(icon, contentDescription = null, tint = p.onBackground, modifier = Modifier.size(40.dp))
+            if (!hasImage) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (cover != null) {
+                        SongCover(cover, 300, Modifier.fillMaxSize(), corner = 16.dp)
+                    } else {
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            tint = p.onBackground,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
+                }
             }
         }
         Spacer(Modifier.size(6.dp))
@@ -276,6 +308,6 @@ private fun PlaylistCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(text = subtitle, color = p.onBackground.copy(alpha = 0.6f), fontSize = 12.sp)
+        Text(text = subtitle, color = p.onBackground.copy(alpha = 0.7f), fontSize = 12.sp)
     }
 }
