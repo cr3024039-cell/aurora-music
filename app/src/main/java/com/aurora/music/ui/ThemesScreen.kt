@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,11 +22,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,12 +40,34 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aurora.music.ui.navigation.Screen
 import com.aurora.music.ui.theme.AuroraPalette
 import com.aurora.music.ui.theme.AuroraPalettes
 import com.aurora.music.ui.theme.LocalAuroraPalette
+import kotlin.math.abs
+import kotlin.math.round
 
 private const val DIM_MIN = 0.2f
 private const val DIM_RANGE = 0.7f
+
+private val textPlaces = listOf(
+    SCOPE_ALL to "Todas",
+    Screen.Home.route to "Inicio",
+    Screen.Library.route to "Biblioteca",
+    Screen.Player.route to "Reproductor",
+    Screen.Playlists.route to "Listas",
+    Screen.Equalizer.route to "Ecualizador",
+    Screen.Settings.route to "Ajustes",
+    Screen.Themes.route to "Temas"
+)
+
+private val weightLabels = listOf("Normal", "Fuerte", "Negro")
+
+private fun toneLabel(tone: Float): String = when {
+    abs(tone) < 0.03f -> "Normal"
+    tone > 0f -> "${(tone * 100).toInt()}% más claro"
+    else -> "${(-tone * 100).toInt()}% más oscuro"
+}
 
 @Composable
 fun ThemesScreen(
@@ -55,6 +83,9 @@ fun ThemesScreen(
     ) { uri ->
         if (uri != null) vm.setBackground(uri)
     }
+    var scope by remember { mutableStateOf(SCOPE_ALL) }
+    val setting = vm.styleFor(scope)
+    val previewShape = RoundedCornerShape(16.dp)
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader("Temas", onBack)
@@ -140,6 +171,118 @@ fun ThemesScreen(
                     onChange = { onDimChange(DIM_MIN + it * DIM_RANGE) },
                     onFinished = onDimSaved
                 )
+            }
+
+            Text(
+                text = "Imágenes de tarjetas",
+                color = p.onBackground,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            Text(
+                text = "Mantén pulsada cualquier tarjeta de Inicio o de Ajustes para ponerle una imagen de tu galería.",
+                color = p.onBackground.copy(alpha = 0.8f),
+                fontSize = 13.sp
+            )
+            if (vm.cardImages.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { vm.clearAllCardImages() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Quitar todas las imágenes de tarjetas")
+                }
+            }
+
+            Text(
+                text = "Estilo del texto",
+                color = p.onBackground,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            Text(
+                text = "Elige el lugar y ajusta el tono y el grosor. Un lugar sin ajuste propio usa el de \"Todas\".",
+                color = p.onBackground.copy(alpha = 0.8f),
+                fontSize = 13.sp
+            )
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                textPlaces.forEach { (id, label) ->
+                    FilterChip(
+                        selected = scope == id,
+                        onClick = { scope = id },
+                        label = { Text(label) }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(text = "Tono", color = p.onBackground, fontWeight = FontWeight.Bold)
+                Text(text = toneLabel(setting.tone), color = p.onBackground.copy(alpha = 0.8f))
+            }
+            SeekBar(
+                fraction = (setting.tone + 1f) / 2f,
+                onChange = { f ->
+                    val tone = round((f * 2f - 1f) * 20f) / 20f
+                    vm.setTextStyle(scope, setting.copy(tone = tone))
+                },
+                onFinished = { vm.saveTextStyles() }
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Más oscuro", color = p.onBackground.copy(alpha = 0.7f), fontSize = 12.sp)
+                Text("Más claro", color = p.onBackground.copy(alpha = 0.7f), fontSize = 12.sp)
+            }
+
+            Text(text = "Grosor", color = p.onBackground, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                weightLabels.forEachIndexed { index, label ->
+                    FilterChip(
+                        selected = setting.weight == index,
+                        onClick = {
+                            vm.setTextStyle(scope, setting.copy(weight = index))
+                            vm.saveTextStyles()
+                        },
+                        label = { Text(label) }
+                    )
+                }
+            }
+
+            StyledScreen(scope, vm) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(previewShape)
+                        .background(p.surface.copy(alpha = 0.9f))
+                        .neonBorder(previewShape)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Así se verá el texto",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "Esta es una línea de ejemplo para comprobar el tono y el grosor.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = { vm.resetTextStyle(scope) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Restablecer este lugar")
             }
         }
     }
