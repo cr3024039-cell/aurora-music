@@ -6,6 +6,7 @@ import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
 import com.aurora.music.data.AudioSettings
 import com.aurora.music.data.EqPresets
+import kotlin.math.ln
 import kotlin.math.max
 
 class AudioEffectsController {
@@ -53,15 +54,22 @@ class AudioEffectsController {
                 val minLevel = range[0].toInt()
                 val maxLevel = range[1].toInt()
                 val levels = EqPresets.resample(s.levels, n)
+                val enhanceK = if (s.enhance) s.enhanceLevel.coerceIn(0f, 1f) else 0f
                 for (i in 0 until n) {
                     val t = if (n > 1) i.toFloat() / (n - 1) else 0f
                     val bassWeight = max(0f, 1f - t * 2f)
                     val trebleWeight = max(0f, t * 2f - 1f)
-                    val db = levels[i] + s.bassTone * bassWeight + s.trebleTone * trebleWeight
+                    val userDb = if (s.eqEnabled) {
+                        levels[i] + s.bassTone * bassWeight + s.trebleTone * trebleWeight
+                    } else {
+                        0f
+                    }
+                    val hz = eq.getCenterFreq(i.toShort()) / 1000f
+                    val db = userDb + enhanceDb(hz) * enhanceK
                     val mb = (db * 100f).toInt().coerceIn(minLevel, maxLevel)
                     eq.setBandLevel(i.toShort(), mb.toShort())
                 }
-                eq.setEnabled(s.eqEnabled)
+                eq.setEnabled(s.eqEnabled || s.enhance)
             }
         } catch (e: Exception) {
             // El teléfono no soporta este efecto; se ignora.
@@ -104,5 +112,31 @@ class AudioEffectsController {
         bassBoost = null
         virtualizer = null
         loudness = null
+    }
+
+    private val enhancePoints = listOf(
+        60f to 1.5f,
+        250f to 0.5f,
+        1000f to 0f,
+        3000f to 1.5f,
+        6000f to 3f,
+        12000f to 4f,
+        20000f to 4f
+    )
+
+    /** Curva de realce en decibelios para una frecuencia (graves y agudos suben un poco). */
+    private fun enhanceDb(hz: Float): Float {
+        val points = enhancePoints
+        if (hz <= points.first().first) return points.first().second
+        if (hz >= points.last().first) return points.last().second
+        for (i in 0 until points.size - 1) {
+            val (f0, g0) = points[i]
+            val (f1, g1) = points[i + 1]
+            if (hz >= f0 && hz <= f1) {
+                val t = (ln(hz) - ln(f0)) / (ln(f1) - ln(f0))
+                return g0 + (g1 - g0) * t
+            }
+        }
+        return 0f
     }
 }
