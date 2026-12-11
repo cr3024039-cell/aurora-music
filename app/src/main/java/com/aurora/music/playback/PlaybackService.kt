@@ -22,6 +22,7 @@ class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val effects = AudioEffectsController()
+    private var crossfade: CrossfadeController? = null
     private var settings = AudioSettings()
     private lateinit var store: AuroraStore
 
@@ -50,11 +51,14 @@ class PlaybackService : MediaSessionService() {
             .setBitmapLoader(AuroraBitmapLoader(applicationContext))
             .build()
 
+        crossfade = CrossfadeController(applicationContext, player, scope)
+
         attachEffects(player.audioSessionId)
         scope.launch {
             store.audioSettings.collect {
                 settings = it
                 effects.apply(it)
+                crossfade?.setDurationSeconds(it.crossfadeSeconds)
             }
         }
     }
@@ -80,6 +84,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         scope.cancel()
+        crossfade?.release()
+        crossfade = null
         effects.release()
         mediaSession?.run {
             player.release()
