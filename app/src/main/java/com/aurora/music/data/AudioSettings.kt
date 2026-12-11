@@ -13,7 +13,8 @@ data class AudioSettings(
     val virtualizer: Boolean = false,
     val loudness: Boolean = false,
     val enhance: Boolean = false,
-    val enhanceLevel: Float = 0.5f
+    val enhanceLevel: Float = 0.5f,
+    val crossfadeSeconds: Int = 0
 )
 
 data class EqPreset(
@@ -71,6 +72,7 @@ object AudioJson {
             .put("loudness", s.loudness)
             .put("enhance", s.enhance)
             .put("enhanceLevel", s.enhanceLevel.toDouble())
+            .put("crossfade", s.crossfadeSeconds)
             .toString()
     }
 
@@ -89,7 +91,8 @@ object AudioJson {
                 virtualizer = o.optBoolean("virtualizer", false),
                 loudness = o.optBoolean("loudness", false),
                 enhance = o.optBoolean("enhance", false),
-                enhanceLevel = o.optDouble("enhanceLevel", 0.5).toFloat()
+                enhanceLevel = o.optDouble("enhanceLevel", 0.5).toFloat(),
+                crossfadeSeconds = o.optInt("crossfade", 0)
             )
         } catch (e: Exception) {
             AudioSettings()
