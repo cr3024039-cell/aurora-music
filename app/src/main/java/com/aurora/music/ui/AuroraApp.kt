@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -208,7 +207,9 @@ private fun AuroraContent(vm: PlayerViewModel) {
                                 }
                             }
                             composable(Screen.Visualizer.route) {
-                                PlaceholderScreen("Visualizador", Icons.Filled.GraphicEq)
+                                StyledScreen(Screen.Visualizer.route, vm) {
+                                    VisualizerScreen(vm)
+                                }
                             }
                             composable(Screen.Lyrics.route) {
                                 PlaceholderScreen("Letras", Icons.Filled.MusicNote, back)
