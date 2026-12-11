@@ -61,6 +61,7 @@ import kotlin.math.round
 private const val EQ_MIN = -12f
 private const val EQ_MAX = 12f
 private const val TONE_RANGE = 9f
+private const val CROSSFADE_MAX = 12
 
 private fun formatDb(db: Float): String =
     if (abs(db) < 0.05f) "0 dB" else "%+.1f dB".format(db)
@@ -273,24 +274,48 @@ fun EqualizerScreen(vm: PlayerViewModel, onBack: () -> Unit) {
                     "Refuerzo de volumen",
                     audio.loudness
                 ) { vm.setLoudness(it) }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(p.surface.copy(alpha = 0.9f))
+                    .neonBorder(cardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Filled.Tune,
                         contentDescription = null,
-                        tint = p.onBackground.copy(alpha = 0.5f),
+                        tint = p.primary,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Crossfade (beta)",
+                            color = p.onBackground,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Mezcla el final de una canción con el inicio de la siguiente.",
+                            color = p.onBackground.copy(alpha = 0.75f),
+                            fontSize = 12.sp
+                        )
+                    }
                     Text(
-                        text = "Crossfade · Próximamente",
-                        color = p.onBackground.copy(alpha = 0.7f)
+                        text = if (audio.crossfadeSeconds == 0) "Apagado" else "${audio.crossfadeSeconds} s",
+                        color = p.onBackground.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.Bold
                     )
                 }
+                SeekBar(
+                    fraction = audio.crossfadeSeconds / CROSSFADE_MAX.toFloat(),
+                    onChange = { vm.setCrossfade(round(it * CROSSFADE_MAX).toInt()) },
+                    onFinished = {}
+                )
             }
 
             Button(
