@@ -538,6 +538,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         updateAudio(audio.copy(enhanceLevel = level.coerceIn(0f, 1f)))
     }
 
+    fun setCrossfade(seconds: Int) {
+        updateAudio(audio.copy(crossfadeSeconds = seconds.coerceIn(0, 12)))
+    }
+
     fun applyPreset(preset: EqPreset) {
         updateAudio(
             audio.copy(
