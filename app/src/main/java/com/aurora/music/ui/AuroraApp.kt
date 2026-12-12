@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -212,7 +211,9 @@ private fun AuroraContent(vm: PlayerViewModel) {
                                 }
                             }
                             composable(Screen.Lyrics.route) {
-                                PlaceholderScreen("Letras", Icons.Filled.MusicNote, back)
+                                StyledScreen(Screen.Lyrics.route, vm) {
+                                    LyricsScreen(vm, back)
+                                }
                             }
                             composable(Screen.AuroraAi.route) {
                                 PlaceholderScreen("Aurora AI", Icons.Filled.AutoAwesome)
